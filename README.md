@@ -7,7 +7,9 @@ Bug reports that a person sends from an app on purpose, and the private inbox th
 
 - `vhrd_report_server` takes a report over HTTPS and encrypts it on arrival to a public key. It answers with a receipt number, and nothing can be read back from outside.
 - Its owner collects the encrypted reports over ssh. The secret key is on the owner's computer only.
-- The report format, with its reader and its sender, moves here from `ve_report` of [vhrd_egui](https://github.com/vhrdtech/vhrd_egui).
+- [`vhrd_report`](crates/vhrd_report) is the report itself, for apps: one zip file with limits, a reader for files from strangers, and the sender. A window for it is `ve_report_ui` of [vhrd_egui](https://github.com/vhrdtech/vhrd_egui).
+
+An app takes the crate with `vhrd_report = { git = "https://github.com/vhrdtech/vhrd_report" }`. The server does not know the format.
 
 What is there and what is planned: [FEATURES.md](FEATURES.md).
 

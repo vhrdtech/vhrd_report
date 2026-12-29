@@ -71,7 +71,8 @@ pub enum SendError {
         /// The HTTP status.
         status: u16,
     },
-    /// The server takes no more reports now, of this sender or at all.
+    /// The server takes no more reports now, of this sender or at all. After status 503 the report may still have
+    /// arrived: the web server in front gives up before the inbox does.
     Full {
         /// The HTTP status.
         status: u16,

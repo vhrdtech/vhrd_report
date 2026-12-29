@@ -1,6 +1,6 @@
-# ve_report
+# vhrd_report
 
-Bug reports of an egui app: one zip with limits, a reader for files from strangers, and sending on a click. No egui in
+Bug reports of an app: one zip with limits, a reader for files from strangers, and sending on a click. No user interface in
 it: a window, a command line tool or a server uses it alike. It names no app and no server.
 
 - `Report` is a list of `Part`s: id, title, what it holds (`Plain`, `Recorded`, `Terminal`), on or off, and a `Body`
@@ -61,8 +61,8 @@ or bytes after its end. The reader takes such a picture.
 
 ## The reader
 
-- It takes the entries from the front and never looks at the zip's directory, so what another program unpacks from the
-  same file can differ from what it shows.
+- It takes the entries from the front and never looks at the zip's directory. What another program unpacks from the same
+  file can differ from what it shows.
 - An entry's name must be the one that belongs at its place. No name is used as a path.
 - Sizes are counted from the bytes that come out.
 - Control, direction and invisible characters are made visible. The bytes of `Body::Own` and `Body::Png` are as they
@@ -71,10 +71,28 @@ or bytes after its end. The reader takes such a picture.
 
 ## Sending
 
-The address comes from the app: HTTPS, or plain HTTP to the own machine for a test. HTTPS goes through the proxy that the
-environment names (`ALL_PROXY`, `HTTPS_PROXY`, `HTTP_PROXY`, not for hosts in `NO_PROXY`): the proxy sees the server's
-name and the size, never the report. The request has no `User-Agent`. A redirect is refused. The server
-answers `POST` with status 2xx and 10 letters and digits as the body, the receipt. 413 means too large; 429, 503 and
-507 mean it takes no more now. After `Silent` and `Broken` the report may still have arrived.
+The address comes from the app: HTTPS, or plain HTTP to the own machine for a test. It ends in `/1/report`, the path of an
+inbox. The request has no `User-Agent`, and a redirect is refused.
 
-Tests: `cargo nextest run -p ve_report`; `just fuzz report` for the reader.
+HTTPS goes through the proxy that the environment names (`ALL_PROXY`, `HTTPS_PROXY`, `HTTP_PROXY`, not for hosts in
+`NO_PROXY`). The proxy sees the server's name and the size, never the report.
+
+What the server answers, by [docs/protocol.md](../../docs/protocol.md):
+
+| Status | `Sender::send` gives |
+|---|---|
+| 2xx, the body 10 letters and digits | the `Receipt` |
+| 2xx, another body | `NoReceipt` |
+| 3xx | `Redirected` |
+| 413 | `TooLarge` |
+| 429, 503, 507 | `Full`: the server takes no more now |
+| any other | `Refused` |
+
+After `Silent`, `Broken` and a `Full` with status 503 the report may still have arrived.
+
+## Older files
+
+This crate was `ve_report` of [vhrd_egui](https://github.com/vhrdtech/vhrd_egui). The file format is the same, and a test
+opens a report that `ve_report` saved. In code, `ve_report::X` is `vhrd_report::X`.
+
+Tests: `cargo nextest run -p vhrd_report`; `just fuzz report` for the reader.

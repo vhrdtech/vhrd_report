@@ -6,6 +6,7 @@
 
 mod format;
 mod hostile;
+mod old_files;
 mod saving;
 mod seeds;
 mod sending;

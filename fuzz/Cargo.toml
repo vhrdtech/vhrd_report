@@ -10,14 +10,26 @@ cargo-fuzz = true
 [workspace]
 
 [dependencies]
+# the right checksum on an entry the fuzzer changed
+flate2 = { version = "1", default-features = false, features = [
+  "rust_backend",
+] }
 libfuzzer-sys = { version = "0.4", default-features = false, features = [
   "link_libfuzzer",
 ] }
+vhrd_report = { path = "../crates/vhrd_report" }
 vhrd_report_inbox = { path = "../crates/vhrd_report_inbox" }
 
 [[bin]]
 name = "command"
 path = "fuzz_targets/command.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "report"
+path = "fuzz_targets/report.rs"
 test = false
 doc = false
 bench = false

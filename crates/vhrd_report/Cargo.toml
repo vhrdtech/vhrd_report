@@ -1,30 +1,30 @@
 [package]
-name = "ve_report"
-description = "Bug reports of an egui app: one zip with limits, a reader for files from strangers, and sending on a click"
+name = "vhrd_report"
+description = "Bug reports of an app: one zip with limits, a reader for files from strangers, and sending on a click"
 version.workspace = true
 edition.workspace = true
+# lower than the server's: apps with an older compiler build it
+rust-version = "1.88"
 license.workspace = true
-authors.workspace = true
 repository.workspace = true
-rust-version.workspace = true
-publish = false
+publish.workspace = true
 
 [lints]
 workspace = true
 
 [dependencies]
+# a picture's pixels, decoded within limits
+png.workspace = true
 # manifest.ww and the rows of a part: a reader skips fields it does not know
 shrink_wrap.workspace = true
 zip.workspace = true
-# a picture's pixels, decoded within limits
-png.workspace = true
 
 # Saving a file and sending need a system under them; a web build packs and reads only.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rustls.workspace = true
 # a saved file is written beside its place, then renamed
 tempfile.workspace = true
 ureq.workspace = true
-rustls.workspace = true
 
 [dev-dependencies]
 # checksums and deflate of zips no writer would make

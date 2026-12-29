@@ -3,15 +3,15 @@
 use std::fs;
 use std::path::PathBuf;
 
-use ve_report::{Body, Kind, Part, read};
+use vhrd_report::{Body, Kind, Part, read};
 
 use crate::zips::{Entry, all_parts, entries_with, png, text, with_size, zip_of};
 
-#[path = "../../../fuzz/props/report.rs"]
+#[path = "../../../../fuzz/props/report.rs"]
 mod report_props;
 
 fn folder() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../fuzz/seeds/report")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fuzz/seeds/report")
 }
 
 /// Good files first, then one per way to be refused.

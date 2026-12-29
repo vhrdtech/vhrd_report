@@ -1,10 +1,10 @@
 //! What is written comes back, and what is over a limit is refused with its part's name.
 
-use ve_report::limits::{
+use vhrd_report::limits::{
     OWN_BYTES_MAX, PARTS_MAX, PNG_BYTES_MAX, ROWS_MAX, TEXT_BYTES_MAX, TITLE_BYTES_MAX,
 };
-use ve_report::png::{PngError, Size, rgba};
-use ve_report::{Body, Field, Kind, LimitError, Part, PartError, Report, WriteError, pack, read};
+use vhrd_report::png::{PngError, Size, rgba};
+use vhrd_report::{Body, Field, Kind, LimitError, Part, PartError, Report, WriteError, pack, read};
 
 use crate::zips::{
     Entry, all_parts, entries_of, entries_with, png, report, text, with_chunk, with_size, zip_of,
@@ -197,6 +197,10 @@ fn what_is_over_a_limit_is_named() {
     assert!(matches!(source, PartError::Png(PngError::Bytes { .. })));
     let (_, source) = refusal(&with(Body::Png(with_size(&png(1, 1), 2000, 1201))));
     assert!(matches!(source, PartError::Png(PngError::Pixels(_))));
+}
+
+#[test]
+fn a_bad_id_and_too_many_parts_are_refused() {
     let (_, source) = refusal(&report(vec![text("same", ""), text("same", "")]));
     assert!(matches!(source, PartError::SameId));
     let (id, source) = refusal(&report(vec![text("../up\x1b", "")]));

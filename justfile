@@ -23,8 +23,11 @@ nightly := "nightly-2026-11-19"
 # cargo-fuzz builds for the host's own triple, not the one its binary was built for
 fuzz_host_triple := `rustc -vV | sed -n 's/^host: //p'`
 
+# libFuzzer's limits: 1 GiB of memory, no allocation over 128 MiB, 10 s an input; past one is a crash
+fuzz_limits := "-rss_limit_mb=1024 -malloc_limit_mb=128 -timeout=10"
+
 # A short run of every fuzz target from its seeds; new inputs go to fuzz/smoke
-fuzz-smoke: (fuzz "command" "smoke" "-runs=20000")
+fuzz-smoke: (fuzz "command" "smoke" "-runs=20000") (fuzz "report" "smoke" "-runs=300")
 
 # New inputs grow in fuzz/DIR/TARGET, a crash lands in fuzz/artifacts, both out of git; a finding goes to the seeds
 # once fixed.
@@ -32,17 +35,27 @@ fuzz-smoke: (fuzz "command" "smoke" "-runs=20000")
 [working-directory('fuzz')]
 fuzz TARGET DIR="corpus" *args:
     mkdir -p {{ DIR }}/{{ TARGET }}
-    cargo +{{ nightly }} fuzz run -O --target {{ fuzz_host_triple }} {{ TARGET }} {{ DIR }}/{{ TARGET }} seeds/{{ TARGET }} -- -max_len=256 {{ args }}
+    cargo +{{ nightly }} fuzz run -O --target {{ fuzz_host_triple }} {{ TARGET }} {{ DIR }}/{{ TARGET }} seeds/{{ TARGET }} -- -max_len={{ if TARGET == "report" { "262144" } else { "256" } }} {{ fuzz_limits }} {{ args }}
 
 # Checks only, never edits. spl (https://github.com/romixlab/spirit_level) runs where it is installed
 lint:
     cargo metadata --format-version 1 --locked > /dev/null
     cargo clippy --workspace --all-targets --locked -- -D warnings
+    just check-wasm
+    just check-server-deps
     cargo fmt --all --check
     cargo deny --workspace check
     # through uv where it is not installed
     $(command -v shellcheck || echo uvx --quiet --from shellcheck-py@0.12.0.1 shellcheck) -x deploy/install.sh deploy/try/*.sh deploy/try/certbot
     if command -v spl > /dev/null; then spl check; else echo "spl is not installed: its checks are skipped"; fi
+
+# The report format in a browser, where it packs and reads: its clippy.toml forbids what panics there
+check-wasm:
+    cargo clippy -p vhrd_report --target wasm32-unknown-unknown --locked -- -D warnings
+
+# The server knows nothing of the format and builds no C: it depends on neither vhrd_report nor what that brings
+check-server-deps:
+    ! cargo tree --locked -p vhrd_report_server -e normal,build --target all --prefix none | grep -E '^(vhrd_report|shrink_wrap|zip|png|ureq|rustls|ring|cc) '
 
 # Format the code
 fmt:

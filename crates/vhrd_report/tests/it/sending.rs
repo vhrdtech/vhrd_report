@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use ve_report::{Address, Packed, Receipt, SendError, Sender, pack};
+use vhrd_report::{Address, Packed, Receipt, SendError, Sender, pack};
 
 use crate::server::{Reply, Server};
 use crate::zips::{all_parts, report};

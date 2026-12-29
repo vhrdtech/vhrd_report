@@ -7,6 +7,10 @@ extends = ["small", "ai"]
 # reason = "why"
 # expires = "2027-06-30"
 
+[lints.no-sys-crates]
+allow = ["cc", "ring", "wasm-bindgen-shared"]
+reason = "only vhrd_report: its sender's TLS needs ring (AGENTS.md); `just check-server-deps` keeps the server without"
+
 [[exceptions]]
 lint = "cli-completion"
 crates = ["vhrd_report_server"]

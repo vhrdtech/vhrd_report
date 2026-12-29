@@ -5,7 +5,7 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 
-use ve_report::Address;
+use vhrd_report::Address;
 
 /// How the server answers.
 #[derive(Debug, Clone)]

@@ -1,8 +1,8 @@
 //! Files made to hurt their reader.
 
-use ve_report::limits::{TEXT_BYTES_MAX, UNPACKED_BYTES_MAX, ZIPPED_BYTES_MAX};
-use ve_report::png::{PngError, rgba};
-use ve_report::{Body, Field, Kind, LimitError, Part, PartError, ReadError, read};
+use vhrd_report::limits::{TEXT_BYTES_MAX, UNPACKED_BYTES_MAX, ZIPPED_BYTES_MAX};
+use vhrd_report::png::{PngError, rgba};
+use vhrd_report::{Body, Field, Kind, LimitError, Part, PartError, ReadError, read};
 
 use crate::zips::{Entry, all_parts, entries_with, png, report, text, with_size, zip_of};
 
@@ -253,7 +253,7 @@ fn hidden_characters_are_shown_everywhere() {
     ]);
     report.app.version = bad.to_owned();
     report.app.commit = bad.to_owned();
-    let packed = ve_report::pack(&report).expect("it packs");
+    let packed = vhrd_report::pack(&report).expect("it packs");
     let read = read(packed.bytes()).expect("it reads");
 
     assert_eq!(read.app.version, shown);
@@ -292,7 +292,7 @@ fn text_smuggled_in_invisible_characters_is_shown() {
         .collect();
     // format controls of shorthand, musical notation and hieroglyphs
     for hidden in [smuggled.as_str(), "\u{1bca0}", "\u{1d173}", "\u{13430}"] {
-        let packed = ve_report::pack(&report(vec![text("words", hidden)])).expect("it packs");
+        let packed = vhrd_report::pack(&report(vec![text("words", hidden)])).expect("it packs");
         let read = read(packed.bytes()).expect("it reads");
         let shown = read.parts[0].body.text().expect("text").into_owned();
         assert!(shown.is_ascii() && !shown.is_empty(), "{shown:?}");
@@ -311,7 +311,7 @@ fn a_stranger_cannot_draw_the_icons_of_the_app() {
     ] {
         let mut part = text("words", icon);
         part.title = icon.to_owned();
-        let packed = ve_report::pack(&report(vec![part])).expect("it packs");
+        let packed = vhrd_report::pack(&report(vec![part])).expect("it packs");
         let read = read(packed.bytes()).expect("it reads");
         assert!(read.parts[0].title.is_ascii(), "{:?}", read.parts[0].title);
         let shown = read.parts[0].body.text().expect("text").into_owned();

@@ -1,9 +1,9 @@
-//! The property of the `report` target, also replayed over its seeds by ve_report's tests.
+//! The property of the `report` target, also replayed over its seeds by vhrd_report's tests.
 
-use ve_report::limits::{
+use vhrd_report::limits::{
     OWN_BYTES_MAX, PARTS_MAX, PNG_BYTES_MAX, PNG_PIXELS_MAX, ROWS_MAX, TEXT_BYTES_MAX,
 };
-use ve_report::{Body, Report, pack, png, read, visible_line, visible_text};
+use vhrd_report::{Body, Report, pack, png, read, visible_line, visible_text};
 
 /// How much longer a text can get when its hidden characters are written out: 2 bytes become 7.
 const VISIBLE_GROWTH_MAX: usize = 4;

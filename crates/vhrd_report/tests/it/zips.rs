@@ -4,7 +4,7 @@ use std::io::{Cursor, Read, Write};
 
 use flate2::Compression;
 use flate2::write::DeflateEncoder;
-use ve_report::{App, Body, Field, Kind, Part, Report, UtcSeconds, pack};
+use vhrd_report::{App, Body, Field, Kind, Part, Report, UtcSeconds, pack};
 
 /// One entry with its local header, whose numbers can lie.
 #[derive(Debug, Clone)]

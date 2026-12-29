@@ -3,7 +3,7 @@
 use std::fmt;
 use std::time::Duration;
 
-const DAY_SECONDS: u64 = 86_400;
+const DAY: Duration = Duration::from_secs(86_400);
 
 /// Seconds since 1970, UTC.
 ///
@@ -17,7 +17,7 @@ impl UtcSeconds {
 
     /// Year, month and day (Howard Hinnant's civil date).
     fn date(self) -> (u64, u64, u64) {
-        let days = self.0 / DAY_SECONDS + 719_468;
+        let days = self.0 / DAY.as_secs() + 719_468;
         let era = days / 146_097;
         let day_of_era = days % 146_097;
         let year_of_era =
@@ -42,7 +42,7 @@ impl UtcSeconds {
     }
 
     fn clock(self) -> (u64, u64, u64) {
-        let second = self.0 % DAY_SECONDS;
+        let second = self.0 % DAY.as_secs();
         (second / 3600, second / 60 % 60, second % 60)
     }
 }

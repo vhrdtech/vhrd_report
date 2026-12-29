@@ -1,11 +1,14 @@
 # cargo deny check (in `just lint`)
 [graph]
-# what the server is built for
+# what the server is built for, then what apps with vhrd_report are
 targets = [
   "x86_64-unknown-linux-gnu",
   "x86_64-unknown-linux-musl",
   "aarch64-unknown-linux-gnu",
   "aarch64-unknown-linux-musl",
+  "x86_64-pc-windows-msvc",
+  "aarch64-apple-darwin",
+  "wasm32-unknown-unknown",
 ]
 
 [advisories]
@@ -14,7 +17,16 @@ ignore = [
 ]
 
 [licenses]
-allow = ["Apache-2.0", "BSD-3-Clause", "MIT", "Unicode-3.0"]
+allow = [
+  "Apache-2.0",
+  "BSD-3-Clause",
+  # the Mozilla root certificates of the sender
+  "CDLA-Permissive-2.0",
+  # ring and rustls-webpki, the sender's TLS
+  "ISC",
+  "MIT",
+  "Unicode-3.0",
+]
 private = { ignore = true }
 
 [bans]
@@ -25,5 +37,9 @@ allow-wildcard-paths = true
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
-# the --version line
-allow-git = ["https://github.com/vhrdtech/vhrd_cli"]
+allow-git = [
+  # the --version line
+  "https://github.com/vhrdtech/vhrd_cli",
+  # the wire format of a report's manifest
+  "https://github.com/romixlab/shrink_wrap",
+]

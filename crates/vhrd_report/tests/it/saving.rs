@@ -3,8 +3,8 @@
 use std::fs;
 
 use tempfile::TempDir;
-use ve_report::limits::ZIPPED_BYTES_MAX;
-use ve_report::{ReadError, pack, read_file};
+use vhrd_report::limits::ZIPPED_BYTES_MAX;
+use vhrd_report::{ReadError, pack, read_file};
 
 use crate::zips::{all_parts, report};
 

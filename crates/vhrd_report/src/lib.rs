@@ -1,4 +1,4 @@
-//! Bug reports of an egui app: the file, its limits, its writer and reader, and sending it.
+//! Bug reports of an app: the file, its limits, its writer and reader, and sending it.
 //!
 //! A [`Report`] is a list of [`Part`]s that a window can show whole and switch on or off. [`pack`] puts the parts that
 //! are on into one zip, `manifest.ww` first, or says which part is over a limit. [`Packed::save`] writes the file,
@@ -6,7 +6,7 @@
 //! unpacks, and what it returns has its control characters made visible. [`Issue::address`] opens a prefilled GitHub
 //! issue without any part of the report.
 //!
-//! The crate names no app and no server. No egui in it. On the web it packs and reads; saving and sending are native.
+//! The crate names no app and no server. On the web it packs and reads; saving and sending are native.
 
 mod check;
 mod issue;

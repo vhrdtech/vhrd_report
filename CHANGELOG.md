@@ -11,3 +11,4 @@
 - Add the hand-out over ssh: list, fetch and confirm (SRV-2).
 - Add the installation for Debian and Ubuntu with a check, a removal and a trial in a container (SRV-3).
 - Undo an installation that would change what other nginx sites answer (SRV-3).
+- Add `vhrd_report`, the report format with reader and sender, from `ve_report` of vhrd_egui; its files open unchanged (FMT-1).

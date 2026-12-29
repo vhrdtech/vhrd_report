@@ -1,6 +1,10 @@
 [workspace]
 resolver = "3"
-members = ["crates/vhrd_report_inbox", "crates/vhrd_report_server"]
+members = [
+  "crates/vhrd_report",
+  "crates/vhrd_report_inbox",
+  "crates/vhrd_report_server",
+]
 exclude = ["fuzz"]
 
 [workspace.package]
@@ -41,6 +45,7 @@ unwrap_used = "warn"                  # a panic says what failed (expect with a 
 use_self = "warn"                     # Self follows a rename
 
 [workspace.dependencies]
+vhrd_report = { path = "crates/vhrd_report" }
 vhrd_report_inbox = { path = "crates/vhrd_report_inbox" }
 # age files in pure Rust; `legacy` is the classic X25519 key beside the post-quantum one
 age = { version = "0.13", default-features = false, features = ["legacy"] }
@@ -50,6 +55,10 @@ clap = { version = "4", default-features = false, features = [
   "help",
   "usage",
   "error-context",
+] }
+# deflate in pure Rust
+flate2 = { version = "1", default-features = false, features = [
+  "rust_backend",
 ] }
 # the random bytes of a receipt, from the kernel
 getrandom = { version = "0.4", default-features = false }
@@ -64,13 +73,24 @@ hyper-util = { version = "0.1", default-features = false, features = ["tokio"] }
 libc = { version = "0.2", default-features = false }
 # takes the socket that systemd opened
 listenfd = { version = "1", default-features = false }
+png = { version = "0.18", default-features = false }
 # the free room of a disk; it asks the kernel itself, without C
 rustix = { version = "1", default-features = false, features = ["std", "fs"] }
+# the TLS of the sender, with ring's cryptography, the one crate here that builds C
+rustls = { version = "0.23", default-features = false, features = [
+  "ring",
+  "std",
+  "tls12",
+] }
 serde = { version = "1", default-features = false, features = [
   "std",
   "derive",
 ] }
 sha2 = { version = "0.11", default-features = false }
+# the wire format of a report's manifest
+shrink_wrap = { git = "https://github.com/romixlab/shrink_wrap", default-features = false, features = [
+  "std",
+] }
 tempfile = { version = "3", default-features = false }
 tokio = { version = "1", default-features = false }
 toml = { version = "1", default-features = false, features = [
@@ -78,10 +98,14 @@ toml = { version = "1", default-features = false, features = [
   "parse",
   "serde",
 ] }
-# tests only: the HTTP client that the apps' sender is made of
-ureq = { version = "3", default-features = false }
+# sends a report over HTTPS: the Mozilla roots compiled in, no system TLS, no decompression
+ureq = { version = "3.6", default-features = false, features = [
+  "rustls-no-provider",
+  "rustls-webpki-roots",
+] }
 # `--version` with the commit it was built from; std only
 vc_build = { git = "https://github.com/vhrdtech/vhrd_cli", default-features = false }
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 
 [profile.dev]
 # CARGO_PROFILE_DEV_DEBUG=true turns it on for one run
