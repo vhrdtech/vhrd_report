@@ -1,0 +1,5 @@
+# Paths in docs need no backticks for these names
+doc-valid-idents = ["IPv4", "IPv6", ".."]
+
+allow-unwrap-in-tests = true
+cognitive-complexity-threshold = 20

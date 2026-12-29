@@ -1,0 +1,26 @@
+# spirit_level configuration: https://github.com/romixlab/spirit_level (book: configuration)
+extends = ["small", "ai"]
+
+# Override a lint: a level and/or parameters, always with a reason, optionally an expiry.
+# [lints.crate-lines]
+# level = "deny"
+# reason = "why"
+# expires = "2027-06-30"
+
+[[exceptions]]
+lint = "cli-completion"
+crates = ["vhrd_report_server"]
+level = "allow"
+reason = "a service: systemd and sshd start it, a person types only `check`"
+
+[[exceptions]]
+lint = "cli-color-flag"
+crates = ["vhrd_report_server"]
+level = "allow"
+reason = "it prints no colour anywhere"
+
+[[exceptions]]
+lint = "justfile-recipes"
+paths = ["justfile"]
+level = "allow"
+reason = "nothing here is deployed on the own PC: deploy/install.sh installs on a server, as root"

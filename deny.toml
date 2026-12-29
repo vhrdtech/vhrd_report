@@ -1,0 +1,29 @@
+# cargo deny check (in `just lint`)
+[graph]
+# what the server is built for
+targets = [
+  "x86_64-unknown-linux-gnu",
+  "x86_64-unknown-linux-musl",
+  "aarch64-unknown-linux-gnu",
+  "aarch64-unknown-linux-musl",
+]
+
+[advisories]
+ignore = [
+  { id = "RUSTSEC-2026-0374", reason = "basic-toml is unmaintained: age's translations read their settings with it while compiling, no input reaches it" },
+]
+
+[licenses]
+allow = ["Apache-2.0", "BSD-3-Clause", "MIT", "Unicode-3.0"]
+private = { ignore = true }
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+# the --version line
+allow-git = ["https://github.com/vhrdtech/vhrd_cli"]

@@ -1,0 +1,67 @@
+# `just jobs=N RECIPE` caps build and test parallelism for that run; unset leaves what the environment says, or the
+# CPU count
+jobs := ""
+export CARGO_BUILD_JOBS := if jobs != "" { jobs } else { env_var_or_default('CARGO_BUILD_JOBS', num_cpus()) }
+export NEXTEST_TEST_THREADS := if jobs != "" { jobs } else { env_var_or_default('NEXTEST_TEST_THREADS', 'num-cpus') }
+
+# Bare `just` only lists the recipes
+default:
+    @just --list
+
+# Every test. `just test --changed`: only what changed against main, where the `changedtests` tool is installed
+test *flags:
+    {{ if flags == "--changed" { "changedtests run" } else if flags == "" { just_executable() + " test-all" } else { error("just test: unknown " + flags + " (--changed or nothing)") } }}
+
+# nextest runs no doc tests, so cargo test does
+test-all:
+    cargo nextest run --workspace --no-fail-fast
+    cargo test --workspace --doc
+    just fuzz-smoke
+
+# The nightly of the fuzz recipe
+nightly := "nightly-2026-11-19"
+# cargo-fuzz builds for the host's own triple, not the one its binary was built for
+fuzz_host_triple := `rustc -vV | sed -n 's/^host: //p'`
+
+# A short run of every fuzz target from its seeds; new inputs go to fuzz/smoke
+fuzz-smoke: (fuzz "command" "smoke" "-runs=20000")
+
+# New inputs grow in fuzz/DIR/TARGET, a crash lands in fuzz/artifacts, both out of git; a finding goes to the seeds
+# once fixed.
+# Fuzz one target from fuzz/seeds/TARGET: `just fuzz command`
+[working-directory('fuzz')]
+fuzz TARGET DIR="corpus" *args:
+    mkdir -p {{ DIR }}/{{ TARGET }}
+    cargo +{{ nightly }} fuzz run -O --target {{ fuzz_host_triple }} {{ TARGET }} {{ DIR }}/{{ TARGET }} seeds/{{ TARGET }} -- -max_len=256 {{ args }}
+
+# Checks only, never edits. spl (https://github.com/romixlab/spirit_level) runs where it is installed
+lint:
+    cargo metadata --format-version 1 --locked > /dev/null
+    cargo clippy --workspace --all-targets --locked -- -D warnings
+    cargo fmt --all --check
+    cargo deny --workspace check
+    # through uv where it is not installed
+    $(command -v shellcheck || echo uvx --quiet --from shellcheck-py@0.12.0.1 shellcheck) deploy/install.sh deploy/try/*.sh deploy/try/certbot
+    if command -v spl > /dev/null; then spl check; else echo "spl is not installed: its checks are skipped"; fi
+
+# Format the code
+fmt:
+    cargo fmt --all
+    if command -v taplo > /dev/null; then taplo fmt; fi
+
+# The static binaries for a server, x86_64 and aarch64, in target/TARGET/release
+build: (static "x86_64-unknown-linux-musl") (static "aarch64-unknown-linux-musl")
+
+# The linker that comes with Rust, as everything is Rust: no C compiler for the other processor is needed.
+# One static binary: `just static aarch64-unknown-linux-musl`
+static TARGET:
+    rustup target add {{ TARGET }}
+    CARGO_TARGET_{{ uppercase(replace(TARGET, "-", "_")) }}_LINKER=rust-lld cargo build --release --locked -p vhrd_report_server --target {{ TARGET }}
+
+# Installation on a server is deploy/install.sh, run there as root; this only says so
+install:
+    @echo "build with 'just build', then follow README.md, 'Run an inbox': deploy/install.sh installs on the server"
+
+# Run deploy/install.sh in a container with systemd, nginx and sshd: needs podman, no root (deploy/try/README.md)
+try-install: (static "x86_64-unknown-linux-musl")
+    deploy/try/run.sh
