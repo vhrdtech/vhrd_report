@@ -13,7 +13,7 @@ What is there and what is planned: [FEATURES.md](FEATURES.md).
 
 ## What a sender can rely on
 
-- A receipt means that the report is encrypted and safe on the disk. Without a receipt, nothing was kept, unless the connection broke before the answer.
+- A receipt means that the report is encrypted and safe on the disk. Without a receipt, nothing was kept, with two exceptions: the connection broke before the answer, or the answer was 503. Then the report may have arrived.
 - Only the holder of the secret key can read a report. The server cannot, once it has stored it.
 - The server keeps with a report: its size, the hour of arrival and the receipt. The sender's address stays in memory for at most 24 hours, to limit floods, and is in no log.
 - A report that nobody collects is deleted after 180 days. A collected one leaves the server at once. How long its owner keeps it then is up to them.
@@ -36,7 +36,7 @@ It needs a Debian or Ubuntu server with nginx and systemd, a host name that lead
   --hand-out-key inbox-collector.pub --binary ./vhrd_report_server
 ```
 
-The same line without `--check` installs. It lists the changes and asks first, checks nginx before each reload, and brings the old state back when a step fails. Running it again changes only what differs, so an update is the same line with a new program.
+The same line without `--check` installs. It lists the changes and asks first, checks nginx before each reload, and brings the old state back when a step fails. It also compares what the other sites answer to a request without a known name, before and after. Running it again changes only what differs, so an update is the same line with a new program.
 
 6. Collect: `ssh -i inbox-collector vhrd_report_out@report.example.org list`, then `fetch` and `confirm` as in [docs/protocol.md](docs/protocol.md).
 
@@ -54,8 +54,10 @@ The same line without `--check` installs. It lists the changes and asks first, c
 | `origins` | `[]` | web pages that may send, such as `https://app.example.org` |
 | `limits.address_hour` | 5 | reports of one address in an hour |
 | `limits.address_day` | 20 | reports of one address in 24 hours |
+| `limits.network_day` | 40 | reports of one IPv6 network of 48 bits in 24 hours |
 | `limits.all_day` | 200 | reports of all addresses in 24 hours |
 | `limits.stored_mib` | 1024 | room for all stored reports, in MiB |
+| `limits.free_mib` | 2048 | room that stays free on the disk for everything else, in MiB |
 | `limits.kept_days` | 180 | days until a report that nobody collected is deleted |
 
 ## Work on it

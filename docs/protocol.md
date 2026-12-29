@@ -60,6 +60,7 @@ Content-Length: 48213
 - The server never answers with 3xx. A sender should refuse a redirect.
 - The body of any other answer is one line of text for a person, or a page of the web server in front. A sender goes by the status alone.
 - A connection that ends without an answer leaves it open whether the report arrived.
+- A 503 leaves it open too. The web server in front answers with it when the inbox needs more than 15 seconds, and the inbox may still store the report. A sender that tries again may send it twice.
 - A whole request may take 5 minutes, and the body may pause for at most 20 seconds.
 
 ### Limits
@@ -68,9 +69,13 @@ Content-Length: 48213
 |---|---|
 | Reports of one address in an hour | 5 |
 | Reports of one address in 24 hours | 20 |
+| Reports of one IPv6 network of 48 bits in 24 hours | 40 |
 | Reports of all addresses in 24 hours | 200 |
 | All stored reports together, encrypted | 1 GiB |
+| Room that stays free on the disk of the inbox | 2 GiB |
 | Requests at the same time | 32 |
+| Requests of one address at the same time | 4 |
+| Requests of one IPv6 network of 48 bits at the same time | 8 |
 
 An IPv6 address counts with all others of its /64 network. Only reports that got a receipt count. The web server in front has limits of its own, which answer with 429, 413 or 503 too.
 
