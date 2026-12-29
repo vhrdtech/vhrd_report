@@ -2,6 +2,21 @@
 
 The inbox speaks two protocols. An app sends a report over HTTPS and reads nothing back but a receipt. A collector, on a computer of the inbox's owner, takes the reports over ssh.
 
+```mermaid
+sequenceDiagram
+    participant A as App
+    participant S as Inbox
+    participant C as Collector
+    A->>S: POST /1/report, a zip file
+    Note over S: encrypts it to the owner's key, writes and syncs
+    S-->>A: 201 and the receipt
+    C->>S: list, then fetch RECEIPT
+    S-->>C: the encrypted file and its hash
+    Note over C: writes, syncs, checks the hash
+    C->>S: confirm RECEIPT SHA256
+    Note over S: deletes the file
+```
+
 ## Receipt
 
 A receipt is 10 characters out of these 24: `3 4 6 7 9 A C D E F G H J K M N P Q R T V W X Y`. Letters are upper case. Characters that look alike (`0` and `O`, `1` and `I`, `2` and `Z`, `5` and `S`, `8` and `B`, `U` and `V`) are not used together: of each pair at most one exists.
@@ -12,7 +27,7 @@ A receipt is random. It opens nothing: it only lets a person and the inbox's own
 
 Version 1. The version is the first part of the path; a change that an existing sender would not understand gets a new number.
 
-```
+```text
 POST /1/report HTTP/1.1
 Content-Length: 48213
 
@@ -77,7 +92,7 @@ Standard output starts with one line in ASCII that ends with a line feed. Its fi
 
 ### list
 
-```
+```text
 vhrd_report 1 list 2 2
 A7CDEFGHJK 48613 2026-12-29T18Z 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
 MNPQRTVWXY 1204518 2026-12-29T19Z 60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752
@@ -89,7 +104,7 @@ MNPQRTVWXY 1204518 2026-12-29T19Z 60303ae22b998861bce3b28f33eec1be758a213c86c93c
 
 ### fetch
 
-```
+```text
 vhrd_report 1 report A7CDEFGHJK 48613 2026-12-29T18Z 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
 <48613 bytes>
 ```
@@ -101,7 +116,7 @@ vhrd_report 1 report A7CDEFGHJK 48613 2026-12-29T18Z 9f86d081884c7d659a2feaa0c55
 
 ### confirm
 
-```
+```text
 vhrd_report 1 deleted A7CDEFGHJK
 ```
 
@@ -109,7 +124,7 @@ The answer comes after the deletion is on the disk.
 
 ### Refusals
 
-```
+```text
 vhrd_report 1 refused unknown
 ```
 
