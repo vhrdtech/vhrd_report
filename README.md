@@ -15,7 +15,7 @@ What is there and what is planned: [FEATURES.md](FEATURES.md).
 
 - A receipt means that the report is encrypted and safe on the disk. Without a receipt, nothing was kept, with two exceptions: the connection broke before the answer, or the answer was 503. Then the report may have arrived.
 - Only the holder of the secret key can read a report. The server cannot, once it has stored it.
-- The server keeps with a report: its size, the hour of arrival and the receipt. The sender's address stays in memory for at most 24 hours, to limit floods, and is in no log.
+- The server keeps with a report its size, its receipt and its time of arrival. The file's date is the full hour, but the file system notes to the second and finer when the file was made. The sender's address stays in memory for at most 24 hours, to limit floods, and is in no log.
 - A report that nobody collects is deleted after 180 days. A collected one leaves the server at once. How long its owner keeps it then is up to them.
 - Whoever quotes a receipt can ask the owner to delete that report.
 

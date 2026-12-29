@@ -25,7 +25,7 @@ A private inbox for bug reports: a server that encrypts what comes in, and a han
 | `just test` | all tests and a short fuzz run |
 | `just test --changed` | only what changed, where `changedtests` is installed |
 | `just build` | static programs for x86_64 and aarch64, musl |
-| `just try-install` | runs `deploy/install.sh` in three containers; needs podman, no root |
+| `just try-install` | runs `deploy/install.sh` in four containers; needs podman, no root |
 | `just fuzz command` | fuzzes the hand-out's command until stopped |
 
 `just jobs=N RECIPE` caps the parallel jobs.
