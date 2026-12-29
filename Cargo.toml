@@ -94,6 +94,8 @@ opt-level = 2
 
 [profile.release]
 strip = true
+# a broken server ends and systemd starts it again, instead of one that refuses everything
+panic = "abort"
 
 # just install: a release build that rebuilds fast
 [profile.deploy]
