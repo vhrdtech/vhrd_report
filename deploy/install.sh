@@ -1,7 +1,7 @@
 #!/bin/bash
 # Installs the inbox for bug reports on a Debian or Ubuntu server that runs nginx already. README.md, "Run an inbox".
 # It says what it will change before it changes anything, can run again, and brings the old state back when a step
-# fails. The last line says OK or what failed.
+# fails. The end says OK or what failed, and whether the disk has too little room for any report.
 set -Eeuo pipefail
 umask 022
 
@@ -220,7 +220,8 @@ if [ $mode = remove ]; then
   remove_user() {
     id "$1" >/dev/null 2>&1 || return 0
     for _ in $(seq 100); do
-      pkill -KILL -u "$1" || true
+      # of this system only: a program in a container can have a user with the same number
+      pkill -KILL --ns $$ --nslist pid -u "$1" || true
       ! userdel "$1" 2>"$work/userdel" || return 0
       sleep 0.1
     done
@@ -401,11 +402,18 @@ if [ ${#plan[@]} -eq 0 ]; then
   running || plan+=("start the inbox, which does not run")
 fi
 
+# Says so when the inbox runs and still refuses every report. It ends each run, as nothing else shows it.
+say_when_no_room() {
+  [ "$(room)" -le "${free_mib:-2048}" ] || return 0
+  say "BUT IT TAKES NO REPORT NOW: the disk has $(room) MiB left, and ${free_mib:-2048} MiB have to stay free (free_mib in $SETTINGS). Make room or lower free_mib."
+}
+room() { echo $(($(stat -f -c '%a * %S / 1048576' /var/lib))); }
+
 # the room on the disk, against what the settings let the inbox take and leave free
 setting() { sed -nE "s/^ *$1 *= *([0-9]+).*/\1/p" "$new/settings" | tail -n 1; }
 stored_mib=$(setting stored_mib)
 free_mib=$(setting free_mib)
-room_mib=$(($(stat -f -c '%a * %S / 1048576' /var/lib)))
+room_mib=$(room)
 if [ "$room_mib" -lt $((${stored_mib:-1024} + ${free_mib:-2048})) ]; then
   say "Note: the disk has $room_mib MiB left. The inbox takes up to ${stored_mib:-1024} MiB, and nothing while less than ${free_mib:-2048} MiB would stay free (stored_mib and free_mib in $SETTINGS)."
 fi
@@ -478,6 +486,7 @@ if [ ${#plan[@]} -eq 0 ]; then
   healthy
   done_ok=1
   say "OK: https://$name is installed as it should be, nothing to change"
+  say_when_no_room
   exit 0
 fi
 say "This will be changed on this server, and no other site of nginx:"
@@ -577,4 +586,5 @@ done_ok=1
 [ ! -d "$now" ] || say "what was replaced: $now"
 say "The collector connects as $HAND_OUT_USER@$name; the keys of this server for its known_hosts:"
 for key in /etc/ssh/ssh_host_*_key.pub; do ssh-keygen -l -f "$key"; done
-say "OK: https://$name/1/report takes reports"
+say "OK: https://$name/1/report is installed"
+say_when_no_room

@@ -10,4 +10,5 @@
 - Note the arrival of a report in the log's hourly sums only (SRV-1).
 - Add the hand-out over ssh: list, fetch and confirm (SRV-2).
 - Add the installation for Debian and Ubuntu with a check, a removal and a trial in a container (SRV-3).
+- Say at the end of the installation when the disk has too little room for any report (SRV-3).
 - Undo an installation that would change what other nginx sites answer (SRV-3).

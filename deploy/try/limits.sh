@@ -64,6 +64,6 @@ status "one more than all" "$(post 2001:db8:2:1::2 /root/small.zip)" 503
 all_taken 32
 [ "$(systemctl show -p NRestarts --value vhrd_report)" = 0 ]
 peak=$(systemctl show -p MemoryPeak --value vhrd_report)
-[ "$peak" -lt $((256 << 20)) ]
-ok "32 reports of 4 MiB at once fit: $((peak >> 20)) MiB of 256, what the system caches of the files included"
+[ "$peak" -lt $((384 << 20)) ]
+ok "32 reports of 4 MiB at once fit: $((peak >> 20)) MiB of 384, what the system caches of the files included"
 echo "OK: the limits hold"

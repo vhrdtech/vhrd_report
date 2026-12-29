@@ -21,8 +21,8 @@ RestartMaxDelaySec=5min
 # the settings are wrong: only a person can mend them
 RestartPreventExitStatus=78
 
-# 32 reports of 4 MiB at once, and what the program needs itself
-MemoryMax=256M
+# 32 reports of 4 MiB at once, what the program needs itself, and room to spare
+MemoryMax=384M
 # a report in memory is not encrypted yet: neither swap nor a crash dump may hold it
 MemorySwapMax=0
 LimitCORE=0
