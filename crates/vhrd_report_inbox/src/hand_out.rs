@@ -169,14 +169,14 @@ impl HandOut {
         Ok(format!("{HEAD} deleted {receipt}\n").into_bytes())
     }
 
-    /// Reads a stored file. A link, a folder or a file too long to be a report is refused.
+    /// Reads a stored file. A link, a folder, an empty file or one too long to be a report is refused.
     fn read(&self, receipt: Receipt) -> Result<Stored, Stop> {
         let file = OpenOptions::new()
             .read(true)
             .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
             .open(self.path(receipt))?;
         let about = file.metadata()?;
-        if !about.is_file() || about.len() > STORED_LEN_MAX {
+        if !about.is_file() || about.len() == 0 || about.len() > STORED_LEN_MAX {
             return Err(Stop::Disk(io::Error::other("a file is no stored report")));
         }
         let mut bytes = Vec::new();

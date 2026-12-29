@@ -105,6 +105,7 @@ MNPQRTVWXY 1204518 2026-12-29T19Z 60303ae22b998861bce3b28f33eec1be758a213c86c93c
 
 - The first line holds the number of lines that follow and the number of reports in the inbox. At most 500 reports are listed; the others show up once these are confirmed.
 - Each line holds the receipt, the size of the stored file in bytes, the hour of arrival in UTC, and the SHA-256 of the stored file in 64 lower-case hexadecimal digits.
+- A listed size is never 0. The list leaves out a file that cannot be a stored report, such as an empty one, and does not count it.
 - Fewer lines than announced mean that the connection was cut.
 
 ### fetch

@@ -129,3 +129,33 @@ fn what_is_no_stored_report_is_never_handed_out() {
     assert!(secret.exists());
     assert_eq!(scratch.names().len(), 4, "nothing is deleted");
 }
+
+#[test]
+fn an_empty_file_is_noted_and_does_not_hold_back_the_others() {
+    let scratch = Scratch::new();
+    let receipt = sent(&scratch.open(), "192.0.2.1");
+    // as a damaged disk or a restore can leave it; the inbox never makes one
+    fs::write(scratch.folder.path().join("A7CDEFGHJK.age"), "").expect("written");
+
+    let mut out = Vec::new();
+    let answer = scratch.hand_out().answer(b"list", &mut out);
+    let answer = answer.expect("written");
+    let out = String::from_utf8(out).expect("ASCII");
+    let lines: Vec<&str> = out.lines().collect();
+    assert_eq!(lines.len(), 2, "{out}");
+    assert_eq!(lines[0], "vhrd_report 1 list 1 1");
+    assert!(lines[1].starts_with(&format!("{receipt} ")), "{out}");
+    assert_eq!(answer.refused, None);
+    assert_eq!(answer.trouble.len(), 1, "{:?}", answer.trouble);
+
+    let hash = Digest::of(b"");
+    for command in [
+        "fetch A7CDEFGHJK".into(),
+        format!("confirm A7CDEFGHJK {hash}"),
+    ] {
+        let (head, rest, _) = ask(&scratch, &command);
+        assert_eq!(head, "vhrd_report 1 refused storage");
+        assert_eq!(rest, b"");
+    }
+    assert_eq!(scratch.names().len(), 2, "nothing is deleted");
+}
