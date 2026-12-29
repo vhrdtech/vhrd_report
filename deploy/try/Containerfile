@@ -1,7 +1,7 @@
 # A server as deploy/install.sh expects it: Debian with systemd, nginx with another site, sshd, certbot (a stand-in).
 FROM docker.io/library/debian:13
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    systemd systemd-sysv nginx openssh-server openssh-client curl ca-certificates openssl age && apt-get clean
+    systemd systemd-sysv nginx openssh-server openssh-client curl ca-certificates openssl age iproute2 procps && apt-get clean
 COPY certbot /usr/local/bin/certbot
 COPY other-site.conf /etc/nginx/conf.d/other.example.conf
 RUN systemctl mask getty.target console-getty.service systemd-logind.service

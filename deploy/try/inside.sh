@@ -5,7 +5,7 @@ trap 'echo "FAILED at line $LINENO: $BASH_COMMAND" >&2' ERR
 
 install=/root/deploy/install.sh
 reports=/var/lib/vhrd_report/reports
-site=/etc/nginx/conf.d/vhrd_report.conf
+site=/etc/nginx/sites-enabled/zz-vhrd_report.conf
 out=/root/out
 url=https://report.example/1/report
 
@@ -41,17 +41,9 @@ other_site() { [ "$(curl -fsS http://other.example/)" = "the other site" ]; }
 send() { curl -sS -w ' %{http_code}' --data-binary "@$1" -H 'Content-Type: application/zip' "${@:2}" $url; }
 collect() { ssh -q -i /root/collector -o BatchMode=yes -o StrictHostKeyChecking=accept-new vhrd_report_out@report.example "$@"; }
 
-for _ in $(seq 100); do
-  ! systemctl is-active -q nginx || ! systemctl is-active -q ssh || break
-  sleep 0.1
-done
-systemctl is-active -q nginx
-systemctl is-active -q ssh
+# shellcheck source=deploy/try/ready.sh
+. "$(dirname "$0")/ready.sh"
 other_site
-age-keygen -o /root/owner.key 2>/dev/null
-recipient=$(age-keygen -y /root/owner.key)
-ssh-keygen -q -t ed25519 -N '' -C 'a comment' -f /root/collector
-options=(--name report.example --recipient "$recipient" --hand-out-key /root/collector.pub)
 
 state >/root/before
 refuses 'Nothing was changed' $install --check "${options[@]}"

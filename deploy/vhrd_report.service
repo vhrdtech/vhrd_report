@@ -3,6 +3,9 @@
 Description=Private inbox for bug reports
 Requires=vhrd_report.socket
 After=vhrd_report.socket
+# reports are deleted by their age, so the clock should be right
+Wants=time-sync.target
+After=time-sync.target
 StartLimitIntervalSec=10min
 StartLimitBurst=6
 

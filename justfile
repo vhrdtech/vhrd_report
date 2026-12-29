@@ -41,7 +41,7 @@ lint:
     cargo fmt --all --check
     cargo deny --workspace check
     # through uv where it is not installed
-    $(command -v shellcheck || echo uvx --quiet --from shellcheck-py@0.12.0.1 shellcheck) deploy/install.sh deploy/try/*.sh deploy/try/certbot
+    $(command -v shellcheck || echo uvx --quiet --from shellcheck-py@0.12.0.1 shellcheck) -x deploy/install.sh deploy/try/*.sh deploy/try/certbot
     if command -v spl > /dev/null; then spl check; else echo "spl is not installed: its checks are skipped"; fi
 
 # Format the code
@@ -65,3 +65,8 @@ install:
 # Run deploy/install.sh in a container with systemd, nginx and sshd: needs podman, no root (deploy/try/README.md)
 try-install: (static "x86_64-unknown-linux-musl")
     deploy/try/run.sh
+
+# New security advisories on the dependencies, those of the fuzz target too
+advisories:
+    cargo deny --workspace check advisories
+    cargo deny --manifest-path fuzz/Cargo.toml --config deny.toml check advisories
