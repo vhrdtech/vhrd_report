@@ -1,6 +1,6 @@
 //! Taking a report: a place, then the encrypted file, then the receipt.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{self, BufWriter};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
@@ -43,8 +43,8 @@ pub struct Inbox {
     recipient: Recipient,
     limits: Limits,
     ledger: Mutex<Ledger>,
-    /// Since when, on the running clock, every look at the folder found late reports.
-    late_since: Mutex<Option<Duration>>,
+    /// Since when, on the running clock, every look at the folder found a report late.
+    late_since: Mutex<HashMap<Receipt, Duration>>,
 }
 
 /// A place for one report within the limits. Dropping it gives the place back.
@@ -106,7 +106,7 @@ impl Inbox {
             recipient,
             limits,
             ledger: Mutex::new(ledger),
-            late_since: Mutex::new(None),
+            late_since: Mutex::default(),
         })
     }
 
@@ -136,14 +136,14 @@ impl Inbox {
     pub fn sweep(&self) -> io::Result<Swept> {
         self.ledger().forget(self.clock.running());
         let entries = self.reconcile()?;
-        let late_ones_go = self.late_ones_go(&entries);
+        let waited = self.waited(&entries);
         let mut swept = Swept::default();
         let mut trouble = None;
         for entry in &entries {
             let age = age(self.clock.as_ref(), entry);
             if let Some(receipt) = stored_receipt(&entry.name) {
                 let late = self.is_late(age);
-                if age < self.limits.kept || (late && !late_ones_go) {
+                if age < self.limits.kept || (late && !waited.contains(&receipt)) {
                     swept.stored += 1;
                     swept.late += usize::from(late);
                 } else if let Err(e) = self.remove(&entry.name) {
@@ -173,21 +173,25 @@ impl Inbox {
         age >= self.limits.kept + LATE
     }
 
-    /// Whether late reports were there for so long that the clock is not what makes them late.
-    fn late_ones_go(&self, entries: &[Entry]) -> bool {
-        let late = entries.iter().any(|entry| {
-            stored_receipt(&entry.name).is_some() && self.is_late(age(self.clock.as_ref(), entry))
-        });
+    /// The late reports that were late for so long that the clock is not what makes them so. Each has a wait of its
+    /// own, so a file that cannot be deleted does not use up that of the others.
+    fn waited(&self, entries: &[Entry]) -> HashSet<Receipt> {
         let now = self.clock.running();
-        let mut since = self
+        let mut late_since = self
             .late_since
             .lock()
-            .expect("a panic with the time locked ends the server");
-        if !late {
-            *since = None;
-            return false;
-        }
-        now.saturating_sub(*since.get_or_insert(now)) >= LATE_WAIT
+            .expect("a panic with the times locked ends the server");
+        *late_since = entries
+            .iter()
+            .filter(|entry| self.is_late(age(self.clock.as_ref(), entry)))
+            .filter_map(|entry| stored_receipt(&entry.name))
+            .map(|receipt| (receipt, late_since.get(&receipt).copied().unwrap_or(now)))
+            .collect();
+        late_since
+            .iter()
+            .filter(|(_, since)| now.saturating_sub(**since) >= LATE_WAIT)
+            .map(|(receipt, _)| *receipt)
+            .collect()
     }
 
     /// How long to wait until the next [`Inbox::sweep`]: an hour, or less when an address is to be forgotten.

@@ -6,7 +6,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 program=${1:-$here/../../target/x86_64-unknown-linux-musl/release/vhrd_report_server}
 [ -x "$program" ] || { echo "no program at $program: just static x86_64-unknown-linux-musl" >&2; exit 1; }
 scripts=("${@:2}")
-[ ${#scripts[@]} -gt 0 ] || scripts=(inside.sh hard-cases.sh limits.sh)
+[ ${#scripts[@]} -gt 0 ] || scripts=(inside.sh hard-cases.sh limits.sh neighbours.sh)
 
 logs=$(mktemp -d)
 names=()

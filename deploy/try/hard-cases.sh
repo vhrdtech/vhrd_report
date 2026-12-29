@@ -119,6 +119,15 @@ printf '[limits]\nstored_mib = 4000000000\n' >>/etc/vhrd_report/settings.toml
 verdict "too little room on the disk is said" grep -q 'Note: the disk has' <($install --check 2>&1)
 sed -i '/^\[limits\]$/,$d' /etc/vhrd_report/settings.toml
 
+printf '[limits]\nfree_mib = 4000000000\n' >>/etc/vhrd_report/settings.toml
+systemctl restart vhrd_report
+verdict "an inbox without room for any report refuses it" \
+  test "$(curl -sS -o /dev/null -w '%{http_code}' --data-binary @/root/small.zip $url)" = 507
+$install --check >/root/log 2>&1
+verdict "and the last line says that it takes none" grep -q '^BUT IT TAKES NO REPORT NOW' <(tail -n 1 /root/log)
+sed -i '/^\[limits\]$/,$d' /etc/vhrd_report/settings.toml
+systemctl restart vhrd_report
+
 # the old program cannot be put back: the second move of the program fails
 cat >/usr/local/sbin/mv <<'MOVE'
 #!/bin/sh

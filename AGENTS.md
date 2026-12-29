@@ -27,7 +27,7 @@ Bug reports of apps and a private inbox for them: the format with its sender, a 
 | `just test` | all tests and a short fuzz run |
 | `just test --changed` | only what changed, where `changedtests` is installed |
 | `just build` | static programs for x86_64 and aarch64, musl |
-| `just try-install` | runs `deploy/install.sh` in three containers; needs podman, no root |
+| `just try-install` | runs `deploy/install.sh` in four containers; needs podman, no root |
 | `just fuzz command`, `just fuzz report` | fuzzes one target until stopped |
 | `just check-wasm` | clippy of `vhrd_report` for a browser; part of `just lint` |
 

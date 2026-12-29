@@ -44,6 +44,7 @@ The limits per address rest on one header, `X-Report-Address`.
 
 - The server deletes a report 180 days after the start of the hour it came in. It looks every hour.
 - The deletion trusts the clock of the server, with one check. A report that is more than 3 hours too late for its deletion stays for 24 more hours, in which a wrong clock is usually put right. If the clock stays wrong for longer, the inbox deletes reports too early.
+- That wait starts again with the server. A server that never runs for 24 hours at a stretch keeps such late reports until the collector takes them.
 - The day's total is counted again from the stored files after a restart. Reports that the collector took before it no longer count, and neither do the addresses.
 
 ## Installation

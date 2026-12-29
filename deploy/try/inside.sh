@@ -66,7 +66,7 @@ sed -i 's/client_max_body_size nonsense;/client_max_body_size 4m;/' /root/deploy
 ok "a failed installation brings the old state back"
 
 $install --yes "${options[@]}" | tee $out
-[ "$(tail -n 1 $out)" = 'OK: https://report.example/1/report takes reports' ]
+[ "$(tail -n 1 $out)" = 'OK: https://report.example/1/report is installed' ]
 other_site
 says 'nothing to change' $install --yes "${options[@]}"
 says 'nothing to change' $install --check

@@ -1,14 +1,15 @@
 //! A report is on the disk whole and encrypted, or not at all.
 
 use std::fs;
+use std::io;
 use std::os::unix::fs::PermissionsExt;
 use std::time::{Duration, UNIX_EPOCH};
 
 use age::x25519;
 use vhrd_report_inbox::test_support::{FailingFiles, Failure};
 use vhrd_report_inbox::{
-    Clock, DiskFiles, Inbox, KeepError, OpenError, REPORT_LEN_MAX, Recipient, RecipientError,
-    Report, ReportLength, STORED_LEN_MAX,
+    Clock, DiskFiles, Entry, Files, Inbox, KeepError, NewFile, OpenError, REPORT_LEN_MAX,
+    Recipient, RecipientError, Report, ReportLength, STORED_LEN_MAX,
 };
 
 use crate::{Scratch, body, from, length, send, sent};
@@ -244,6 +245,55 @@ fn a_clock_far_ahead_deletes_nothing_for_a_day() {
     scratch.clock.advance(Duration::from_secs(1));
     assert_eq!(inbox.sweep().expect("swept").expired, 1);
     assert_eq!(scratch.names(), [""; 0]);
+}
+
+/// A disk that never deletes one file.
+struct Stuck {
+    disk: DiskFiles,
+    name: String,
+}
+
+impl Files for Stuck {
+    fn create(&self, name: &str) -> io::Result<Box<dyn NewFile>> {
+        self.disk.create(name)
+    }
+    fn rename(&self, from: &str, to: &str) -> io::Result<()> {
+        self.disk.rename(from, to)
+    }
+    fn sync_folder(&self) -> io::Result<()> {
+        self.disk.sync_folder()
+    }
+    fn remove(&self, name: &str) -> io::Result<()> {
+        if name == self.name {
+            return Err(io::Error::other("it stays"));
+        }
+        self.disk.remove(name)
+    }
+    fn list(&self) -> io::Result<Vec<Entry>> {
+        self.disk.list()
+    }
+    fn free_len(&self) -> io::Result<u64> {
+        self.disk.free_len()
+    }
+}
+
+#[test]
+fn a_file_that_stays_does_not_use_up_the_wait_of_the_others() {
+    let scratch = Scratch::new();
+    let old = sent(&scratch.open(), "192.0.2.1");
+    let inbox = scratch.open_on(Box::new(Stuck {
+        disk: scratch.disk(),
+        name: format!("{old}.age"),
+    }));
+    scratch.clock.advance(181 * DAY);
+    drop(inbox.sweep());
+    scratch.clock.advance(2 * DAY);
+    drop(inbox.sweep());
+    // a new report, and then a clock that is wrong for a moment
+    let new = sent(&inbox, "192.0.2.1");
+    scratch.clock.jump(1_000 * DAY);
+    drop(inbox.sweep());
+    assert!(scratch.names().contains(&format!("{new}.age")));
 }
 
 #[test]
