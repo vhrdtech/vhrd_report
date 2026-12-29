@@ -1,0 +1,71 @@
+# Installed by deploy/install.sh of https://github.com/vhrdtech/vhrd_report
+[Unit]
+Description=Private inbox for bug reports
+Requires=vhrd_report.socket
+After=vhrd_report.socket
+StartLimitIntervalSec=10min
+StartLimitBurst=6
+
+[Service]
+Type=exec
+ExecStart=/usr/local/bin/vhrd_report_server serve
+User=vhrd_report
+Group=vhrd_report
+Restart=on-failure
+RestartSec=5
+RestartSteps=5
+RestartMaxDelaySec=5min
+# the settings are wrong: only a person can mend them
+RestartPreventExitStatus=78
+
+# 32 reports of 4 MiB at once, and what the program needs itself
+MemoryMax=256M
+# a report in memory is not encrypted yet: neither swap nor a crash dump may hold it
+MemorySwapMax=0
+LimitCORE=0
+TasksMax=64
+LimitNOFILE=1024
+
+# one folder to write to, one program to run
+ProtectSystem=strict
+ReadWritePaths=/var/lib/vhrd_report/reports
+InaccessiblePaths=-/tmp -/var/tmp
+NoExecPaths=/
+ExecPaths=/usr/local/bin/vhrd_report_server
+UMask=0077
+
+# no network: requests come through the socket that systemd opened
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateDevices=yes
+DevicePolicy=closed
+PrivateUsers=yes
+PrivateIPC=yes
+ProtectHome=yes
+ProtectProc=invisible
+ProcSubset=pid
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+KeyringMode=private
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target
