@@ -1,7 +1,6 @@
 //! The server: requests in memory on a paused clock, and the real binary on real sockets.
 
 mod answers;
-mod app;
 mod binary;
 mod settings;
 mod slow;
@@ -45,7 +44,6 @@ struct Scratch {
     folder: TempDir,
     key: age::pq::Identity,
     log: Log,
-    inbox: Arc<Inbox>,
     service: Arc<Service>,
 }
 
@@ -75,7 +73,7 @@ impl Scratch {
             key.to_public()
         );
         let service = Service::new(
-            Arc::clone(&inbox),
+            inbox,
             Settings::parse(&settings).expect("good settings").origins,
             Timings::default(),
             Arc::new(Journal::new(Box::new(log.clone()))),
@@ -84,7 +82,6 @@ impl Scratch {
             folder,
             key,
             log,
-            inbox,
             service: Arc::new(service),
         }
     }

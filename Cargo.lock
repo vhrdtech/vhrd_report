@@ -2060,6 +2060,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "vhrd_report_end_to_end"
+version = "0.1.0"
+dependencies = [
+ "age",
+ "tempfile",
+ "tokio",
+ "vhrd_report",
+ "vhrd_report_inbox",
+ "vhrd_report_server",
+]
+
+[[package]]
 name = "vhrd_report_inbox"
 version = "0.1.0"
 dependencies = [
@@ -2086,7 +2098,6 @@ dependencies = [
  "tempfile",
  "tokio",
  "toml 1.2.3+spec-1.1.0",
- "ureq",
  "vc_build",
  "vhrd_report_inbox",
 ]

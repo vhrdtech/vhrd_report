@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
   "crates/vhrd_report",
+  "crates/vhrd_report_end_to_end",
   "crates/vhrd_report_inbox",
   "crates/vhrd_report_server",
 ]
@@ -47,6 +48,7 @@ use_self = "warn"                     # Self follows a rename
 [workspace.dependencies]
 vhrd_report = { path = "crates/vhrd_report" }
 vhrd_report_inbox = { path = "crates/vhrd_report_inbox" }
+vhrd_report_server = { path = "crates/vhrd_report_server" }
 # age files in pure Rust; `legacy` is the classic X25519 key beside the post-quantum one
 age = { version = "0.13", default-features = false, features = ["legacy"] }
 clap = { version = "4", default-features = false, features = [

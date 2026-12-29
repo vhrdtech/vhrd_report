@@ -12,6 +12,10 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# `Packed::unchecked`: bytes that no writer makes, for tests of a server
+test-support = []
+
 [dependencies]
 # a picture's pixels, decoded within limits
 png.workspace = true

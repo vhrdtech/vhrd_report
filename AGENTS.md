@@ -9,6 +9,7 @@ Bug reports of apps and a private inbox for them: the format with its sender, a 
 | `crates/vhrd_report` | the report as a file: its parts, limits, writer, reader (`read.rs`), sender (`send.rs`). For apps, also in a browser |
 | `crates/vhrd_report_inbox` | the logic: limits, receipts, encryption, the folder, the hand-out. No HTTP |
 | `crates/vhrd_report_server` | the program: settings, HTTP with hyper, the log |
+| `crates/vhrd_report_end_to_end` | tests only: the sender against the server over a real socket |
 | `deploy` | `install.sh`, the systemd units, the nginx site |
 | `deploy/try` | the trial of the installation in a container |
 | `fuzz` | the fuzz targets `command` (the hand-out) and `report` (the reader), with seeds |
@@ -35,7 +36,7 @@ Bug reports of apps and a private inbox for them: the format with its sender, a 
 ## Rules of this code
 
 - In the server and the inbox a plain report never reaches the disk, a log or an error text. Their `Report` has a `Debug` that shows its length only; `Address` has none.
-- The server and the inbox do not depend on `vhrd_report`: `just check-server-deps`.
+- The server and the inbox do not depend on `vhrd_report`: `just check-server-deps`. What both sides must agree on is tested in `vhrd_report_end_to_end`.
 - The file format is a contract too: a report that was ever saved opens. A field is added at the end with a default; anything a reader must not skip raises `FORMAT_VERSION`.
 - `vhrd_report` names no app and no server. The seeds of its fuzz target come from `tests/it/seeds.rs`; `UPDATE_SEEDS=1` writes them.
 - The server never looks into a report beyond its length and first four bytes.

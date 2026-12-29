@@ -180,6 +180,15 @@ fn heaviest(bytes: &[u8], on: &[&Part]) -> Result<String, ZipError> {
 }
 
 impl Packed {
+    /// Any bytes in the place of a report, to test how a server refuses what [`pack`] never makes.
+    #[cfg(feature = "test-support")]
+    pub fn unchecked(bytes: Vec<u8>) -> Self {
+        Self {
+            bytes,
+            file_name: "unchecked.zip".to_owned(),
+        }
+    }
+
     /// The zip.
     pub fn bytes(&self) -> &[u8] {
         &self.bytes

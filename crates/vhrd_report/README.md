@@ -90,6 +90,8 @@ What the server answers, by [docs/protocol.md](../../docs/protocol.md):
 
 After `Silent`, `Broken` and a `Full` with status 503 the report may still have arrived.
 
+[vhrd_report_end_to_end](../vhrd_report_end_to_end) tests this against the server.
+
 ## Older files
 
 This crate was `ve_report` of [vhrd_egui](https://github.com/vhrdtech/vhrd_egui). The file format is the same, and a test
