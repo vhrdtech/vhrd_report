@@ -1,7 +1,7 @@
 //! A clock set by hand and a disk that fails at a chosen step.
 
 use std::io::{self, Write};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -11,6 +11,8 @@ use crate::{Clock, DiskFiles, Entry, Files, NewFile};
 #[derive(Debug)]
 pub struct ManualClock {
     running: Mutex<Duration>,
+    /// How far the wall clock is ahead.
+    ahead: Mutex<Duration>,
     start: SystemTime,
 }
 
@@ -19,6 +21,7 @@ impl ManualClock {
     pub fn new() -> Self {
         Self {
             running: Mutex::new(Duration::ZERO),
+            ahead: Mutex::new(Duration::ZERO),
             start: UNIX_EPOCH + Duration::from_secs(1_798_569_000),
         }
     }
@@ -26,6 +29,11 @@ impl ManualClock {
     /// Moves on.
     pub fn advance(&self, by: Duration) {
         *self.running.lock().expect("no panic") += by;
+    }
+
+    /// Sets the wall clock wrong: `ahead` of the right time.
+    pub fn jump(&self, ahead: Duration) {
+        *self.ahead.lock().expect("no panic") = ahead;
     }
 }
 
@@ -41,7 +49,7 @@ impl Clock for ManualClock {
     }
 
     fn wall(&self) -> SystemTime {
-        self.start + self.running()
+        self.start + self.running() + *self.ahead.lock().expect("no panic")
     }
 }
 
@@ -126,6 +134,50 @@ impl Files for FailingFiles {
 
     fn list(&self) -> io::Result<Vec<Entry>> {
         self.disk.list()
+    }
+
+    fn free_len(&self) -> io::Result<u64> {
+        self.disk.free_len()
+    }
+}
+
+/// A real folder on a disk that says how much room it has left.
+#[derive(Debug)]
+pub struct SmallDisk {
+    disk: DiskFiles,
+    free: Arc<AtomicU64>,
+}
+
+impl SmallDisk {
+    /// The disk has `free` bytes left, whatever is written.
+    pub fn new(disk: DiskFiles, free: Arc<AtomicU64>) -> Self {
+        Self { disk, free }
+    }
+}
+
+impl Files for SmallDisk {
+    fn create(&self, name: &str) -> io::Result<Box<dyn NewFile>> {
+        self.disk.create(name)
+    }
+
+    fn rename(&self, from: &str, to: &str) -> io::Result<()> {
+        self.disk.rename(from, to)
+    }
+
+    fn sync_folder(&self) -> io::Result<()> {
+        self.disk.sync_folder()
+    }
+
+    fn remove(&self, name: &str) -> io::Result<()> {
+        self.disk.remove(name)
+    }
+
+    fn list(&self) -> io::Result<Vec<Entry>> {
+        self.disk.list()
+    }
+
+    fn free_len(&self) -> io::Result<u64> {
+        Ok(self.free.load(Ordering::Relaxed))
     }
 }
 

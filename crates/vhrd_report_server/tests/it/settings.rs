@@ -22,16 +22,17 @@ fn a_short_file_has_the_defaults() {
 
 #[test]
 fn every_limit_can_be_set() {
-    let limits =
-        "[limits]\naddress_hour = 1\naddress_day = 2\nall_day = 3\nstored_mib = 4\nkept_days = 5";
+    let limits = "[limits]\naddress_hour = 1\naddress_day = 2\nnetwork_day = 6\nall_day = 3\nstored_mib = 4\nfree_mib = 7\nkept_days = 5";
     let settings = parse("systemd", limits).expect("good settings");
     assert_eq!(
         settings.limits(),
         Limits {
             address_hour: 1,
             address_day: 2,
+            network_day: 6,
             all_day: 3,
             stored_len: 4 << 20,
+            free_len: 7 << 20,
             kept: Duration::from_secs(5 * 24 * 60 * 60),
         }
     );

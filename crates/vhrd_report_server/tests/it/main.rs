@@ -56,6 +56,11 @@ impl Scratch {
 
     fn on(limits: Limits, files: impl FnOnce(DiskFiles) -> Box<dyn Files>) -> Self {
         let folder = tempfile::tempdir().expect("a scratch folder");
+        let limits = Limits {
+            // whatever the disk of this computer has left
+            free_len: 0,
+            ..limits
+        };
         let key = age::pq::Identity::generate();
         let inbox = Inbox::open(
             files(DiskFiles::open(folder.path()).expect("free")),

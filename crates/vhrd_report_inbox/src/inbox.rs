@@ -27,6 +27,12 @@ const SWEEP_PAUSE_MAX: Duration = Duration::from_secs(60 * 60);
 /// it is by up to an hour.
 const PART_KEPT: Duration = Duration::from_secs(3 * 60 * 60);
 
+/// A report is deleted within this time once it is too old, while the server runs and the clock is right.
+const LATE: Duration = Duration::from_secs(3 * 60 * 60);
+
+/// Reports later than that wait this long for their deletion: a clock that is wrong at a start is right by then.
+const LATE_WAIT: Duration = Duration::from_secs(24 * 60 * 60);
+
 /// Most receipts tried until one is free; two alike among all that are possible do not happen.
 const RECEIPT_TRIES_MAX: usize = 8;
 
@@ -37,6 +43,8 @@ pub struct Inbox {
     recipient: Recipient,
     limits: Limits,
     ledger: Mutex<Ledger>,
+    /// Since when, on the running clock, every look at the folder found late reports.
+    late_since: Mutex<Option<Duration>>,
 }
 
 /// A place for one report within the limits. Dropping it gives the place back.
@@ -66,12 +74,16 @@ pub enum KeepError {
 pub struct Swept {
     /// Reports deleted because nobody took them in time.
     pub expired: usize,
+    /// Reports that are far too old and wait for their deletion, as the clock may be wrong. They are among the
+    /// stored ones.
+    pub late: usize,
     /// Reports that are in the folder.
     pub stored: usize,
 }
 
 impl Inbox {
-    /// Opens the folder: deletes what a crash left half written and counts what is there.
+    /// Opens the folder: deletes what a crash left half written and counts what is there. The first
+    /// [`Inbox::sweep`] deletes what is too old.
     pub fn open(
         files: Box<dyn Files>,
         clock: Arc<dyn Clock>,
@@ -81,21 +93,21 @@ impl Inbox {
         let mut ledger = Ledger::default();
         for entry in files.list()? {
             if entry.name.ends_with(PART) {
-                files.remove(&entry.name)?;
+                // one that stays is tried again by a later sweep, which says so when it fails
+                drop(files.remove(&entry.name));
             } else if let Some(receipt) = stored_receipt(&entry.name) {
                 let age = age(clock.as_ref(), &entry);
                 ledger.found(receipt, entry.len, age, clock.running());
             }
         }
-        let inbox = Self {
+        Ok(Self {
             files,
             clock,
             recipient,
             limits,
             ledger: Mutex::new(ledger),
-        };
-        inbox.sweep()?;
-        Ok(inbox)
+            late_since: Mutex::new(None),
+        })
     }
 
     /// Takes a place for a report of `address`. It may look at the folder, so it blocks for a moment.
@@ -104,11 +116,12 @@ impl Inbox {
         address: Address,
         length: ReportLength,
     ) -> io::Result<Result<Place, Refusal>> {
-        let mut reserved = self.reserve(address, length);
+        let free = self.files.free_len()?;
+        let mut reserved = self.reserve(address, length, free);
         if reserved == Err(Refusal::Full) {
             // the owner may have taken some
             self.reconcile()?;
-            reserved = self.reserve(address, length);
+            reserved = self.reserve(address, length, free);
         }
         Ok(reserved.map(|()| Place {
             inbox: Arc::clone(self),
@@ -118,28 +131,63 @@ impl Inbox {
     }
 
     /// Deletes reports nobody took in time, forgets addresses after 24 hours and counts the folder again.
+    ///
+    /// A file that cannot be deleted keeps no other one: the first error comes back once all were tried.
     pub fn sweep(&self) -> io::Result<Swept> {
         self.ledger().forget(self.clock.running());
         let entries = self.reconcile()?;
+        let late_ones_go = self.late_ones_go(&entries);
         let mut swept = Swept::default();
+        let mut trouble = None;
         for entry in &entries {
             let age = age(self.clock.as_ref(), entry);
             if let Some(receipt) = stored_receipt(&entry.name) {
-                if age < self.limits.kept {
+                let late = self.is_late(age);
+                if age < self.limits.kept || (late && !late_ones_go) {
                     swept.stored += 1;
-                    continue;
+                    swept.late += usize::from(late);
+                } else if let Err(e) = self.remove(&entry.name) {
+                    swept.stored += 1;
+                    trouble.get_or_insert(e);
+                } else {
+                    self.ledger().remove(receipt);
+                    swept.expired += 1;
                 }
-                self.remove(&entry.name)?;
-                self.ledger().remove(receipt);
-                swept.expired += 1;
-            } else if entry.name.ends_with(PART) && age >= PART_KEPT {
-                self.remove(&entry.name)?;
+            } else if entry.name.ends_with(PART)
+                && age >= PART_KEPT
+                && let Err(e) = self.remove(&entry.name)
+            {
+                trouble.get_or_insert(e);
             }
         }
-        if swept.expired > 0 {
-            self.files.sync_folder()?;
+        if swept.expired > 0
+            && let Err(e) = self.files.sync_folder()
+        {
+            trouble.get_or_insert(e);
         }
-        Ok(swept)
+        trouble.map_or(Ok(swept), Err)
+    }
+
+    /// Whether a report of this age should be gone for longer than a running server leaves it.
+    fn is_late(&self, age: Duration) -> bool {
+        age >= self.limits.kept + LATE
+    }
+
+    /// Whether late reports were there for so long that the clock is not what makes them late.
+    fn late_ones_go(&self, entries: &[Entry]) -> bool {
+        let late = entries.iter().any(|entry| {
+            stored_receipt(&entry.name).is_some() && self.is_late(age(self.clock.as_ref(), entry))
+        });
+        let now = self.clock.running();
+        let mut since = self
+            .late_since
+            .lock()
+            .expect("a panic with the time locked ends the server");
+        if !late {
+            *since = None;
+            return false;
+        }
+        now.saturating_sub(*since.get_or_insert(now)) >= LATE_WAIT
     }
 
     /// How long to wait until the next [`Inbox::sweep`]: an hour, or less when an address is to be forgotten.
@@ -153,10 +201,10 @@ impl Inbox {
         self.ledger().addresses()
     }
 
-    fn reserve(&self, address: Address, length: ReportLength) -> Result<(), Refusal> {
+    fn reserve(&self, address: Address, length: ReportLength, free: u64) -> Result<(), Refusal> {
         let now = self.clock.running();
         self.ledger()
-            .reserve(&self.limits, address, length.stored_max(), now)
+            .reserve(&self.limits, address, length.stored_max(), free, now)
     }
 
     /// Brings the count in line with the folder, from which the hand-out deletes.

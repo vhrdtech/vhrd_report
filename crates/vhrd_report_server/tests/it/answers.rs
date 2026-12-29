@@ -213,8 +213,9 @@ async fn the_log_holds_counts_and_reasons_only() {
         .await;
     scratch.ask(b"private garbage\r\n\r\n").await;
     let log = scratch.log.text();
+    // when a report came is in the hour's sums only
     assert_eq!(
         log,
-        "taken\ntoo many reports from this address in an hour\nnot found\nconnection broken or malformed\n"
+        "too many reports from this address in an hour\nnot found\nconnection broken or malformed\n"
     );
 }

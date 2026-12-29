@@ -32,7 +32,7 @@ impl Server {
         let key = age::pq::Identity::generate();
         fs::create_dir(scratch.path().join("reports")).expect("a folder");
         let settings = format!(
-            "listen = 'unix:{}'\nfolder = '{}'\nrecipient = '{}'\n[limits]\naddress_hour = 2\n",
+            "listen = 'unix:{}'\nfolder = '{}'\nrecipient = '{}'\n[limits]\naddress_hour = 2\nfree_mib = 0\n",
             Self::socket(&scratch).display(),
             scratch.path().join("reports").display(),
             key.to_public()

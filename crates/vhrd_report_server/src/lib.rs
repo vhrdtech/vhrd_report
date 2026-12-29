@@ -4,6 +4,7 @@
 
 mod http;
 mod journal;
+mod open;
 mod serve;
 mod settings;
 

@@ -61,15 +61,24 @@ pub struct Days(u16);
 #[serde(transparent)]
 pub struct Mebibytes(u32);
 
+impl Mebibytes {
+    fn len(self) -> u64 {
+        u64::from(self.0) << 20
+    }
+}
+
 /// The limits as the file names them; one left out has its default.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LimitSettings {
     address_hour: Option<u32>,
     address_day: Option<u32>,
+    network_day: Option<u32>,
     all_day: Option<u32>,
     #[serde(rename = "stored_mib")]
     stored: Option<Mebibytes>,
+    #[serde(rename = "free_mib")]
+    free: Option<Mebibytes>,
     #[serde(rename = "kept_days")]
     kept: Option<Days>,
 }
@@ -131,10 +140,10 @@ impl Settings {
         Limits {
             address_hour: set.address_hour.unwrap_or(default.address_hour),
             address_day: set.address_day.unwrap_or(default.address_day),
+            network_day: set.network_day.unwrap_or(default.network_day),
             all_day: set.all_day.unwrap_or(default.all_day),
-            stored_len: set
-                .stored
-                .map_or(default.stored_len, |stored| u64::from(stored.0) << 20),
+            stored_len: set.stored.map_or(default.stored_len, Mebibytes::len),
+            free_len: set.free.map_or(default.free_len, Mebibytes::len),
             kept: set.kept.map_or(default.kept, |days| {
                 Duration::from_secs(u64::from(days.0) * 24 * 60 * 60)
             }),

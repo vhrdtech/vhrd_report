@@ -112,3 +112,38 @@ async fn a_client_that_waits_for_the_go_ahead_hears_the_refusal_first() {
     assert_eq!(answer(&mut client).await.status(), 429);
     assert!(start.elapsed() < Duration::from_secs(1));
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_client_has_four_requests_open_and_its_network_eight() {
+    let scratch = Scratch::new(Limits::default());
+    let mut held = Vec::new();
+    // hosts of one /64 network are one client
+    for host in 1..=4 {
+        held.push(half_sent(&scratch, &format!("2001:db8:1:1::{host}")).await);
+    }
+    let report = zip(100);
+    let ask = async |address: &str| scratch.ask(&post(address, &report)).await.status();
+    assert_eq!(ask("2001:db8:1:1::5").await, 429);
+    assert_eq!(ask("2001:db8:1:2::1").await, 201);
+    for host in 1..=4 {
+        held.push(half_sent(&scratch, &format!("2001:db8:1:2::{host}")).await);
+    }
+    assert_eq!(ask("2001:db8:1:3::1").await, 429);
+    assert_eq!(ask("2001:db8:2:1::1").await, 201);
+    assert_eq!(ask("192.0.2.1").await, 201);
+    // the places are free again once the requests are over
+    drop(held);
+    sleep(Duration::from_secs(1)).await;
+    assert_eq!(ask("2001:db8:1:1::5").await, 201);
+    assert_eq!(ask("2001:db8:1:3::1").await, 201);
+}
+
+/// A client that sent the head and half of the body, once the server read them.
+async fn half_sent(scratch: &Scratch, address: &str) -> DuplexStream {
+    let request = post(address, &zip(1_000));
+    let mut client = connect(scratch);
+    client.write_all(&request[..600]).await.expect("sent");
+    // the paused clock moves on only when the server waits for more
+    sleep(Duration::from_millis(1)).await;
+    client
+}

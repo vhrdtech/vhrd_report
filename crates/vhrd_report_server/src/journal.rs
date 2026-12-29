@@ -5,7 +5,7 @@ use std::io::Write;
 use std::sync::Mutex;
 
 /// Counts what happens. The first of each kind in an hour is written at once, the sums at the hour's end, so a flood
-/// of requests makes no flood of lines.
+/// of requests makes no flood of lines. When a report came is in the sums only.
 pub struct Journal(Mutex<Inner>);
 
 struct Inner {
@@ -33,6 +33,13 @@ impl Journal {
             if inner.add(what) {
                 inner.line(what);
             }
+        });
+    }
+
+    /// Counts one `what` for the sums only, so the log does not tell when it was.
+    pub fn count_untimed(&self, what: &'static str) {
+        self.with(|inner| {
+            inner.add(what);
         });
     }
 

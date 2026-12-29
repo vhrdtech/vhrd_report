@@ -27,3 +27,26 @@ impl From<IpAddr> for Address {
         }
     }
 }
+
+/// A group of addresses that one customer of a provider can hold: an IPv4 address, or an IPv6 network of 48 bits,
+/// which has 65,536 of the networks that [`Address`] counts.
+///
+/// It has no `Debug` and no `Display`, as [`Address`].
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Network(NetworkKind);
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum NetworkKind {
+    V4([u8; 4]),
+    V6([u8; 6]),
+}
+
+impl Address {
+    /// The network it is part of.
+    pub fn network(self) -> Network {
+        Network(match self.0 {
+            Kind::V4(v4) => NetworkKind::V4(v4),
+            Kind::V6([a, b, c, d, e, f, ..]) => NetworkKind::V6([a, b, c, d, e, f]),
+        })
+    }
+}

@@ -25,6 +25,8 @@ pub trait Files: Send + Sync {
     fn remove(&self, name: &str) -> io::Result<()>;
     /// Every ordinary file in the folder.
     fn list(&self) -> io::Result<Vec<Entry>>;
+    /// How many bytes the disk has free for this program.
+    fn free_len(&self) -> io::Result<u64>;
 }
 
 /// A file being written.
@@ -141,6 +143,11 @@ impl Files for DiskFiles {
 
     fn list(&self) -> io::Result<Vec<Entry>> {
         list(&self.folder)
+    }
+
+    fn free_len(&self) -> io::Result<u64> {
+        let disk = rustix::fs::statvfs(&self.folder)?;
+        Ok(disk.f_bavail.saturating_mul(disk.f_frsize))
     }
 }
 

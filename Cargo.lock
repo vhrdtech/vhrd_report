@@ -1781,6 +1781,7 @@ dependencies = [
  "age",
  "getrandom",
  "libc",
+ "rustix",
  "sha2",
  "tempfile",
  "vhrd_report_inbox",

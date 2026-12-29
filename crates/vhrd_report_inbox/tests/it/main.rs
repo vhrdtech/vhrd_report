@@ -32,7 +32,11 @@ impl Scratch {
             folder: tempfile::tempdir().expect("a scratch folder"),
             clock: Arc::new(ManualClock::new()),
             key: pq::Identity::generate(),
-            limits: Limits::default(),
+            limits: Limits {
+                // whatever the disk of this computer has left
+                free_len: 0,
+                ..Limits::default()
+            },
         }
     }
 

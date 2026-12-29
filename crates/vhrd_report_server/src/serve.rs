@@ -10,7 +10,7 @@ use listenfd::ListenFd;
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpListener, UnixListener, UnixStream};
 use tokio::sync::Semaphore;
-use tokio::time::{Instant, sleep, timeout};
+use tokio::time::{Instant, sleep, sleep_until, timeout};
 use vhrd_report_inbox::Inbox;
 
 use crate::{Journal, Listen, Service};
@@ -26,6 +26,9 @@ const STOP_WAIT: Duration = Duration::from_secs(10);
 
 /// How long a client may take to receive that the server is busy.
 const BUSY_WAIT: Duration = Duration::from_secs(1);
+
+/// What the log says while late reports wait for their deletion.
+const LATE: &str = "reports are far too old: they go in a day, unless the clock was wrong";
 
 const HOUR: Duration = Duration::from_secs(60 * 60);
 
@@ -144,9 +147,9 @@ pub async fn serve(
 
 /// Forgets addresses on time, deletes old reports and writes the sums.
 async fn hourly(inbox: Arc<Inbox>, journal: Arc<Journal>) {
-    let mut summed = Instant::now();
+    // on a beat of its own: a sweep can fall on the moment a report is a day old, which would tell when it came
+    let mut next_sums = Instant::now() + HOUR;
     loop {
-        sleep(inbox.next_sweep()).await;
         let swept = tokio::task::spawn_blocking({
             let inbox = Arc::clone(&inbox);
             move || inbox.sweep()
@@ -154,20 +157,27 @@ async fn hourly(inbox: Arc<Inbox>, journal: Arc<Journal>) {
         .await
         .expect("the work neither panics nor is cancelled");
         match swept {
-            Ok(swept) if swept.expired > 0 => journal.say(&format!(
-                "deleted {} reports that nobody took in time, {} are left",
-                swept.expired, swept.stored
-            )),
-            Ok(_) => {}
+            Ok(swept) => {
+                if swept.expired > 0 {
+                    journal.say(&format!(
+                        "deleted {} reports that nobody took in time, {} are left",
+                        swept.expired, swept.stored
+                    ));
+                }
+                if swept.late > 0 {
+                    journal.count(LATE);
+                }
+            }
             Err(e) => {
                 journal.count_error("the folder could not be swept", &e);
                 sleep(ACCEPT_PAUSE).await;
             }
         }
-        if summed.elapsed() >= HOUR {
-            summed = Instant::now();
+        while next_sums <= Instant::now() {
+            next_sums += HOUR;
             journal.sum_up();
         }
+        sleep_until(next_sums.min(Instant::now() + inbox.next_sweep())).await;
     }
 }
 

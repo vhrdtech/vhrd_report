@@ -18,7 +18,7 @@ mod report;
 #[cfg(feature = "test-support")]
 pub mod test_support;
 
-pub use address::Address;
+pub use address::{Address, Network};
 pub use clock::{Clock, SystemClock};
 pub use digest::Digest;
 pub use files::{DiskFiles, Entry, Files, NewFile, OpenError};

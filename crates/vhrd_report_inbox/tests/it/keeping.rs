@@ -14,6 +14,7 @@ use vhrd_report_inbox::{
 use crate::{Scratch, body, from, length, send, sent};
 
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
+const HOUR: Duration = Duration::from_secs(60 * 60);
 
 /// More steps than storing one report takes.
 const STEPS_MAX: usize = 60;
@@ -190,14 +191,59 @@ fn a_report_nobody_takes_is_deleted_after_180_days() {
 }
 
 #[test]
+fn a_report_that_cannot_be_deleted_does_not_keep_the_other_old_ones() {
+    let mut failed = 0;
+    for step in 0..3 * STEPS_MAX {
+        let scratch = Scratch::new();
+        let disk = FailingFiles::new(scratch.disk(), step, Failure::Full);
+        let inbox = scratch.open_on(Box::new(disk));
+        let sent = (0..3).filter(|_| matches!(send(&inbox, "192.0.2.1"), Ok(Ok(_))));
+        if sent.count() < 3 {
+            continue;
+        }
+        scratch.clock.advance(180 * DAY);
+        if inbox.sweep().is_err() {
+            failed += 1;
+            let left = scratch.names();
+            assert!(left.len() <= 1, "step {step}: {left:?}");
+        }
+    }
+    assert!(failed > 0, "no deletion failed");
+}
+
+#[test]
 fn a_start_deletes_what_is_too_old_and_leaves_foreign_files_alone() {
     let scratch = Scratch::new();
     sent(&scratch.open(), "192.0.2.1");
     fs::write(scratch.folder.path().join("notes.txt"), "mine").expect("written");
     fs::write(scratch.folder.path().join("A7CDEFGHJK.part"), "half").expect("written");
     scratch.clock.advance(180 * DAY);
-    scratch.open();
+    scratch.open().sweep().expect("swept");
     assert_eq!(scratch.names(), ["notes.txt"]);
+}
+
+#[test]
+fn a_clock_far_ahead_deletes_nothing_for_a_day() {
+    let scratch = Scratch::new();
+    let inbox = scratch.open();
+    sent(&inbox, "192.0.2.1");
+    scratch.clock.jump(1_000 * DAY);
+    drop(inbox);
+    let inbox = scratch.open();
+    let swept = inbox.sweep().expect("swept");
+    assert_eq!((swept.expired, swept.stored, swept.late), (0, 1, 1));
+    // the clock is put right, and the day starts again with the next jump
+    scratch.clock.advance(DAY - HOUR);
+    scratch.clock.jump(Duration::ZERO);
+    assert_eq!(inbox.sweep().expect("swept").late, 0);
+    scratch.clock.jump(1_000 * DAY);
+    assert_eq!(inbox.sweep().expect("swept").late, 1);
+    scratch.clock.advance(DAY - Duration::from_secs(1));
+    assert_eq!(inbox.sweep().expect("swept").late, 1);
+    // so long that it is right
+    scratch.clock.advance(Duration::from_secs(1));
+    assert_eq!(inbox.sweep().expect("swept").expired, 1);
+    assert_eq!(scratch.names(), [""; 0]);
 }
 
 #[test]

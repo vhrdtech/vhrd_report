@@ -64,6 +64,8 @@ hyper-util = { version = "0.1", default-features = false, features = ["tokio"] }
 libc = { version = "0.2", default-features = false }
 # takes the socket that systemd opened
 listenfd = { version = "1", default-features = false }
+# the free room of a disk; it asks the kernel itself, without C
+rustix = { version = "1", default-features = false, features = ["std", "fs"] }
 serde = { version = "1", default-features = false, features = [
   "std",
   "derive",

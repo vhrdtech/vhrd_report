@@ -22,6 +22,7 @@ use vhrd_report_inbox::{
     Address, Inbox, KeepError, Place, REPORT_LEN_MAX, Receipt, Refusal, Report, ReportLength,
 };
 
+use crate::open::{OpenRequest, OpenRequests};
 use crate::{Journal, Origin};
 
 /// The only path there is.
@@ -66,6 +67,7 @@ pub struct Service {
     origins: Vec<Origin>,
     timings: Timings,
     journal: Arc<Journal>,
+    open: Arc<OpenRequests>,
 }
 
 /// Every way a request can end without a receipt.
@@ -77,6 +79,8 @@ enum Failed {
     Origin,
     /// The web server in front names no client, or more than one.
     NoAddress,
+    /// The client has enough requests open.
+    ManyAtOnce,
     NoLength,
     TooLarge,
     /// The body ended early or is malformed.
@@ -102,6 +106,7 @@ impl Service {
             origins,
             timings,
             journal,
+            open: Arc::default(),
         }
     }
 
@@ -133,14 +138,18 @@ impl Service {
         {
             preflight()
         } else {
-            match self.take(&mut request).await {
+            // counts until the answer is ready, a skipped body included
+            let mut open = None;
+            match self.take(&mut request, &mut open).await {
                 Ok(receipt) => {
-                    self.journal.count("taken");
+                    self.journal.count_untimed("taken");
                     text(StatusCode::CREATED, format!("{receipt}\n"))
                 }
                 Err(failed) => {
                     self.note(&failed);
-                    self.skip_body(request).await;
+                    if !matches!(failed, Failed::ManyAtOnce) {
+                        self.skip_body(request).await;
+                    }
                     text(failed.status(), format!("{}\n", failed.reason()))
                 }
             }
@@ -153,15 +162,21 @@ impl Service {
         response
     }
 
-    async fn take(&self, request: &mut Request<Incoming>) -> Result<Receipt, Failed> {
+    /// Keeps the report. The request counts as open in `open` once its client is known.
+    async fn take(
+        &self,
+        request: &mut Request<Incoming>,
+        open: &mut Option<OpenRequest>,
+    ) -> Result<Receipt, Failed> {
         if request.method() != Method::POST || !is_report_path(request) {
             return Err(Failed::NotFound);
         }
         let headers = request.headers();
+        let address = address(headers).ok_or(Failed::NoAddress)?;
+        *open = Some(self.open.enter(address).ok_or(Failed::ManyAtOnce)?);
         if headers.contains_key(ORIGIN) && self.allowed_origin(headers).is_none() {
             return Err(Failed::Origin);
         }
-        let address = address(headers).ok_or(Failed::NoAddress)?;
         let length = headers
             .get(CONTENT_LENGTH)
             .and_then(|_| request.body().size_hint().exact())
@@ -256,11 +271,12 @@ impl Failed {
             Self::TooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             Self::Cut | Self::NotAZip => StatusCode::BAD_REQUEST,
             Self::TooSlow => StatusCode::REQUEST_TIMEOUT,
-            Self::Limit(Refusal::AddressHour | Refusal::AddressDay) => {
+            Self::ManyAtOnce
+            | Self::Limit(Refusal::AddressHour | Refusal::AddressDay | Refusal::NetworkDay) => {
                 StatusCode::TOO_MANY_REQUESTS
             }
             Self::Limit(Refusal::AllDay) => StatusCode::SERVICE_UNAVAILABLE,
-            Self::Limit(Refusal::Full) | Self::Keep(KeepError::DiskFull(_)) => {
+            Self::Limit(Refusal::Full | Refusal::DiskLow) | Self::Keep(KeepError::DiskFull(_)) => {
                 StatusCode::INSUFFICIENT_STORAGE
             }
             Self::NoAddress | Self::Keep(_) | Self::Folder(_) => StatusCode::INTERNAL_SERVER_ERROR,
@@ -273,15 +289,13 @@ impl Failed {
             Self::NotFound => "not found",
             Self::Origin => "this web page may not send reports",
             Self::NoAddress => "the web server in front does not name the client's address",
+            Self::ManyAtOnce => "too many requests at once from this address",
             Self::NoLength => "the request has no Content-Length",
             Self::TooLarge => "the report is larger than 4 MiB",
             Self::Cut => "the body is malformed or ended early",
             Self::TooSlow => "the body took too long",
             Self::NotAZip => "the body is not a zip file",
-            Self::Limit(Refusal::AddressHour) => "too many reports from this address in an hour",
-            Self::Limit(Refusal::AddressDay) => "too many reports from this address in a day",
-            Self::Limit(Refusal::AllDay) => "the inbox took all reports it takes in a day",
-            Self::Limit(Refusal::Full) => "the inbox is full",
+            Self::Limit(refusal) => refusal.reason(),
             Self::Keep(KeepError::DiskFull(_)) => "the disk is full",
             Self::Keep(_) => "the report could not be stored",
             Self::Folder(_) => "the folder of the reports cannot be read",

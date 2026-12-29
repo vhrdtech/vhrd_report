@@ -2,8 +2,10 @@
 
 use std::fs;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
+use vhrd_report_inbox::test_support::SmallDisk;
 use vhrd_report_inbox::{Limits, Refusal, Report};
 
 use crate::{Scratch, body, from, length, send, sent};
@@ -65,6 +67,52 @@ fn an_ipv6_network_of_64_bits_is_one_address() {
 }
 
 #[test]
+fn a_network_of_48_bits_sends_forty_a_day() {
+    let scratch = Scratch::new();
+    let inbox = scratch.open();
+    for client in 0..39 {
+        sent(&inbox, &format!("2001:db8:1:{client:x}::1"));
+    }
+    let admit = |address| inbox.admit(from(address), length(100)).expect("readable");
+    let place = admit("2001:db8:1:ff00::1").expect("the last place");
+    assert_eq!(admit("2001:db8:1:ff01::1").err(), Some(Refusal::NetworkDay));
+    drop(place);
+    sent(&inbox, "2001:db8:1:ff01::1");
+    assert_eq!(refused(&inbox, "2001:db8:1:ff02::1"), Refusal::NetworkDay);
+    // the network beside it, and an IPv4 address
+    sent(&inbox, "2001:db8:2::1");
+    sent(&inbox, "192.0.2.1");
+    scratch.clock.advance(DAY);
+    sent(&inbox, "2001:db8:1:ff02::1");
+}
+
+#[test]
+fn some_room_on_the_disk_stays_free() {
+    let mut scratch = Scratch::new();
+    scratch.limits.free_len = 1 << 30;
+    // for a report of 100 bytes
+    let reserved = 100 + (8 << 10);
+    let free = Arc::new(AtomicU64::new((1 << 30) + reserved));
+    let disk = SmallDisk::new(scratch.disk(), Arc::clone(&free));
+    let inbox = scratch.open_on(Box::new(disk));
+    let admit = || {
+        inbox
+            .admit(from("192.0.2.1"), length(100))
+            .expect("readable")
+    };
+    let place = admit().expect("exactly enough");
+    // what is still being written counts
+    assert_eq!(admit().err(), Some(Refusal::DiskLow));
+    drop(place);
+    free.fetch_sub(1, Ordering::Relaxed);
+    assert_eq!(admit().err(), Some(Refusal::DiskLow));
+    free.store(0, Ordering::Relaxed);
+    assert_eq!(admit().err(), Some(Refusal::DiskLow));
+    free.store(2 << 30, Ordering::Relaxed);
+    sent(&inbox, "192.0.2.1");
+}
+
+#[test]
 fn all_addresses_send_two_hundred_a_day() {
     let scratch = Scratch::new();
     let inbox = scratch.open();
@@ -116,7 +164,7 @@ fn stored_reports_fill_the_inbox_until_the_owner_takes_one() {
     // it. So two of them fit and a third never does.
     scratch.limits = Limits {
         stored_len: 3_000 + 100 + (8 << 10),
-        ..Limits::default()
+        ..scratch.limits
     };
     let inbox = scratch.open();
     let first = sent(&inbox, "192.0.2.1");
