@@ -14,3 +14,4 @@
 - Say at the end of the installation when the disk has too little room for any report (SRV-3).
 - Undo an installation that would change what other nginx sites answer (SRV-3).
 - Add `vhrd_report`, the report format with reader and sender, from `ve_report` of vhrd_egui; its files open unchanged (FMT-1).
+- `vhrd_report`: the sender is the feature `send`, on by default; without it no network, TLS or C code (FMT-1).

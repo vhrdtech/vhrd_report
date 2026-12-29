@@ -13,6 +13,9 @@ publish.workspace = true
 workspace = true
 
 [features]
+default = ["send"]
+# the `Sender`; without it there is no network, no TLS and no C code: enough to write, save and read
+send = ["dep:rustls", "dep:ureq"]
 # `Packed::unchecked`: bytes that no writer makes, for tests of a server
 test-support = []
 
@@ -25,10 +28,10 @@ zip.workspace = true
 
 # Saving a file and sending need a system under them; a web build packs and reads only.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-rustls.workspace = true
+rustls = { workspace = true, optional = true }
 # a saved file is written beside its place, then renamed
 tempfile.workspace = true
-ureq.workspace = true
+ureq = { workspace = true, optional = true }
 
 [dev-dependencies]
 # checksums and deflate of zips no writer would make

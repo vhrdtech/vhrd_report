@@ -6,7 +6,8 @@
 //! unpacks, and what it returns has its control characters made visible. [`Issue::address`] opens a prefilled GitHub
 //! issue without any part of the report.
 //!
-//! The crate names no app and no server. On the web it packs and reads; saving and sending are native.
+//! The crate names no app and no server. On the web it packs and reads; saving and sending are native. The
+//! feature `send`, on by default, is the sender with all that it needs; who only reads reports turns it off.
 
 mod check;
 mod issue;
@@ -17,7 +18,7 @@ mod read;
 mod report;
 #[cfg(not(target_arch = "wasm32"))]
 mod save;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "send", not(target_arch = "wasm32")))]
 mod send;
 mod time;
 mod visible;
@@ -31,7 +32,7 @@ pub use read::{ReadError, read};
 pub use report::{App, Body, Field, Kind, Part, Report};
 #[cfg(not(target_arch = "wasm32"))]
 pub use save::read_file;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "send", not(target_arch = "wasm32")))]
 pub use send::{Address, AddressError, Receipt, SendError, Sender};
 pub use time::UtcSeconds;
 pub use visible::{visible_line, visible_text};

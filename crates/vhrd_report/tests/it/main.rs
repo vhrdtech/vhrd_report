@@ -9,6 +9,8 @@ mod hostile;
 mod old_files;
 mod saving;
 mod seeds;
+#[cfg(feature = "send")]
 mod sending;
+#[cfg(feature = "send")]
 mod server;
 mod zips;

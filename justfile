@@ -43,6 +43,7 @@ lint:
     cargo clippy --workspace --all-targets --locked -- -D warnings
     just check-wasm
     just check-server-deps
+    just check-reader
     cargo fmt --all --check
     cargo deny --workspace check
     # through uv where it is not installed
@@ -52,6 +53,11 @@ lint:
 # The report format in a browser, where it packs and reads: its clippy.toml forbids what panics there
 check-wasm:
     cargo clippy -p vhrd_report --target wasm32-unknown-unknown --locked -- -D warnings
+
+# Who only reads reports builds no sender: its clippy, and no network, TLS or C in its tree
+check-reader:
+    cargo clippy -p vhrd_report --no-default-features --all-targets --locked -- -D warnings
+    ! cargo tree --locked -p vhrd_report --no-default-features -e normal,build --target all --prefix none | grep -E '^(ureq|rustls|ring|cc) '
 
 # The server knows nothing of the format and builds no C: it depends on neither vhrd_report nor what that brings
 check-server-deps:

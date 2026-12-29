@@ -30,6 +30,7 @@ Bug reports of apps and a private inbox for them: the format with its sender, a 
 | `just try-install` | runs `deploy/install.sh` in four containers; needs podman, no root |
 | `just fuzz command`, `just fuzz report` | fuzzes one target until stopped |
 | `just check-wasm` | clippy of `vhrd_report` for a browser; part of `just lint` |
+| `just check-reader` | `vhrd_report` without its feature `send` builds no network, TLS or C code; part of `just lint` |
 
 `just jobs=N RECIPE` caps the parallel jobs.
 
