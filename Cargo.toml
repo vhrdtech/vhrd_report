@@ -1,0 +1,99 @@
+[workspace]
+resolver = "3"
+members = ["crates/vhrd_report_inbox"]
+exclude = ["fuzz"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/vhrdtech/vhrd_report"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+allow_attributes = "warn"             # #[expect] fails once the lint stops firing, so an exception cannot outlive its cause
+as_ptr_cast_mut = "warn"              # `as_ptr() as *mut` writes through a shared borrow: undefined behaviour
+cognitive_complexity = "warn"         # agents grow functions branch by branch; a tangled one is split
+dbg_macro = "warn"                    # debugging output left behind
+debug_assert_with_mut_call = "warn"   # a debug_assert! that calls a &mut method makes debug and release builds behave differently
+exit = "warn"                         # process::exit skips every destructor; main returns instead
+fallible_impl_from = "warn"           # a From that can panic is a TryFrom
+get_unwrap = "warn"                   # `.get(i).unwrap()` is indexing with a worse message: index, or handle the None
+ignore_without_reason = "warn"        # an ignored test says why, or nobody knows when it may run again
+let_underscore_must_use = "warn"      # `let _ =` on a must_use value drops an error unseen
+map_err_ignore = "warn"               # `map_err(|_| ...)` throws the cause away; wrap it as the source
+mem_forget = "warn"                   # forget leaks the value and skips Drop; ManuallyDrop says it on purpose
+print_stderr = "warn"                 # agents leave debugging prints behind
+print_stdout = "warn"                 # agents leave debugging prints behind
+self_named_module_files = "warn"      # one module layout, mod.rs, across the workspace
+str_to_string = "warn"                # to_owned says what happens: a copy of a borrowed str
+todo = "warn"                         # no stop-gaps: a todo!() is a panic waiting in shipped code
+too_long_first_doc_paragraph = "warn" # agents write long doc summaries; the first paragraph is one short sentence
+undocumented_unsafe_blocks = "warn"   # every unsafe block says in a SAFETY: comment why it is sound
+unimplemented = "warn"                # no stop-gaps: an unimplemented!() is a panic waiting in shipped code
+unnecessary_safety_doc = "warn"       # a # Safety section on a safe function sends readers looking for a contract that is not there
+unwrap_used = "warn"                  # a panic says what failed (expect with a message), or the error is returned
+use_self = "warn"                     # Self follows a rename
+
+[workspace.dependencies]
+vhrd_report_inbox = { path = "crates/vhrd_report_inbox" }
+# age files in pure Rust; `legacy` is the classic X25519 key beside the post-quantum one
+age = { version = "0.13", default-features = false, features = ["legacy"] }
+clap = { version = "4", default-features = false, features = [
+  "std",
+  "derive",
+  "help",
+  "usage",
+  "error-context",
+] }
+# the random bytes of a receipt, from the kernel
+getrandom = { version = "0.4", default-features = false }
+http-body-util = { version = "0.1", default-features = false }
+# reads request heads and bodies: HTTP/1.1 only
+hyper = { version = "1", default-features = false, features = [
+  "http1",
+  "server",
+] }
+hyper-util = { version = "0.1", default-features = false, features = ["tokio"] }
+# O_NOFOLLOW and O_NONBLOCK, whose values differ by processor
+libc = { version = "0.2", default-features = false }
+# takes the socket that systemd opened
+listenfd = { version = "1", default-features = false }
+serde = { version = "1", default-features = false, features = [
+  "std",
+  "derive",
+] }
+sha2 = { version = "0.11", default-features = false }
+tempfile = { version = "3", default-features = false }
+tokio = { version = "1", default-features = false }
+toml = { version = "1", default-features = false, features = [
+  "std",
+  "parse",
+  "serde",
+] }
+# tests only: the HTTP client that the apps' sender is made of
+ureq = { version = "3", default-features = false }
+# `--version` with the commit it was built from; std only
+vc_build = { git = "https://github.com/vhrdtech/vhrd_cli", default-features = false }
+
+[profile.dev]
+# CARGO_PROFILE_DEV_DEBUG=true turns it on for one run
+debug = false
+split-debuginfo = "unpacked"
+
+# the cryptography is slow without it
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+strip = true
+
+# just install: a release build that rebuilds fast
+[profile.deploy]
+inherits = "release"
+incremental = true
