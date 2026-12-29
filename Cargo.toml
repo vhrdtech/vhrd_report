@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/vhrd_report_inbox"]
+members = ["crates/vhrd_report_inbox", "crates/vhrd_report_server"]
 exclude = ["fuzz"]
 
 [workspace.package]
