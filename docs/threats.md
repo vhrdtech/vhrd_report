@@ -7,7 +7,7 @@ An inbox takes reports from anybody, so its address is open to everybody. An app
 | Attempt | What it meets | What is left |
 |---|---|---|
 | Fill the disk | 1 GiB for all stored files, and 2 GiB of the disk stay free for everything else. The inbox checks both before it reads a body | While it is full, the inbox refuses real reports with 507, and the app offers a file instead |
-| Flood the owner | 5 reports an hour and 20 a day per IPv4 address or IPv6 /64, 40 a day per IPv6 /48, 200 a day in all; nginx passes 10 requests a minute per address or /64 | Ten IPv4 addresses or five /48 networks use up the 200, and the inbox refuses real reports until the next day |
+| Flood the owner | 5 reports an hour and 20 a day per IPv4 address or IPv6 /64, 40 a day per IPv6 /48; nginx passes 10 requests a minute per address or /64 | Many addresses together have no limit but the room for stored files: they can send the owner many reports, or fill the inbox |
 | Hold all connections | 32 at once, 4 per IPv4 address or IPv6 /64, 8 per IPv6 /48; 10 s for a head, 20 s of silence, 5 minutes for a body | Eight patient IPv4 addresses or four /48 networks can keep the inbox busy; the web server's other sites go on |
 | Use it as a file drop | No request reads anything back, and a receipt opens nothing | Nothing |
 | Break the program with a crafted report | It looks at the length and four bytes and never unpacks. No code of its own reads a request's head: hyper does. Safe Rust throughout | An error in hyper, or in the memory or cryptography crates |
@@ -45,12 +45,12 @@ The limits per address rest on one header, `X-Report-Address`.
 - The server deletes a report 180 days after the start of the hour it came in. It looks every hour.
 - The deletion trusts the clock of the server, with one check. A report that is more than 3 hours too late for its deletion stays for 24 more hours, in which a wrong clock is usually put right. If the clock stays wrong for longer, the inbox deletes reports too early.
 - That wait starts again with the server. A server that never runs for 24 hours at a stretch keeps such late reports until the collector takes them.
-- The day's total is counted again from the stored files after a restart. Reports that the collector took before it no longer count, and neither do the addresses.
+- The room that the stored files take is counted again after a restart. The counts per address start again.
 
 ## Installation
 
 - `install.sh` runs as root. It writes the files it lists, and no other site's.
 - The first site of a port gets every request without a known name. nginx reads the inbox's site last, and `install.sh` undoes the installation when such a request gets another answer than before.
-- An error of the program that nobody foresaw ends it, and systemd starts it again. The counts per address are lost then, the day's total is not.
+- An error of the program that nobody foresaw ends it, and systemd starts it again. The counts per address are lost then.
 - The server's `sshd` stays as it is. The hand-out's key file belongs to root, so its user cannot change it.
 - Many versions of nginx take the TLS versions of the first site on a port for all sites there. If that site allows TLS 1.0, the inbox does too.

@@ -1,6 +1,6 @@
 //! What counts against the limits. No I/O happens here.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 use std::{error, fmt};
 
@@ -18,8 +18,6 @@ pub struct Limits {
     pub address_day: u32,
     /// Reports of one [`Network`](crate::Network) in 24 hours.
     pub network_day: u32,
-    /// Reports of all addresses in 24 hours.
-    pub all_day: u32,
     /// The length of all stored files together.
     pub stored_len: u64,
     /// The room that stays free on the disk, for all that is not the inbox.
@@ -37,8 +35,6 @@ pub enum Refusal {
     AddressDay,
     /// The network sent enough for this day.
     NetworkDay,
-    /// The inbox took enough for this day.
-    AllDay,
     /// The stored reports take all the room there is.
     Full,
     /// The disk has no more room than has to stay free.
@@ -51,7 +47,6 @@ impl Default for Limits {
             address_hour: 5,
             address_day: 20,
             network_day: 40,
-            all_day: 200,
             stored_len: 1 << 30,
             free_len: 2 << 30,
             kept: 180 * DAY,
@@ -61,19 +56,16 @@ impl Default for Limits {
 
 /// The counters. A place is reserved before a body is read, so two reports never take the last one together.
 ///
-/// Memory is bounded: an address is in it only while one of the last day's reports, at most [`Limits::all_day`] with
-/// the reserved ones, is its own.
+/// Memory is bounded by [`Limits::stored_len`] and by how fast the owner takes reports: an address is in it only while
+/// one of the reports that were stored in the last 24 hours is its own.
 #[derive(Default)]
 pub(crate) struct Ledger {
     /// When each address's reports of the last 24 hours came.
     addresses: HashMap<Address, Vec<Duration>>,
     /// Reserved places of each address.
     reserved: HashMap<Address, u32>,
-    reserved_all: u32,
     /// The length that the files of the reserved places may come to.
     reserved_len: u64,
-    /// When each report of the last 24 hours stops counting, the oldest first.
-    leaves: VecDeque<Duration>,
     stored: HashMap<Receipt, u64>,
     stored_len: u64,
 }
@@ -105,9 +97,6 @@ impl Ledger {
         if self.of_network(address.network()) >= limits.network_day {
             return Err(Refusal::NetworkDay);
         }
-        if count(self.leaves.len()) + self.reserved_all >= limits.all_day {
-            return Err(Refusal::AllDay);
-        }
         if self.stored_len + self.reserved_len + len > limits.stored_len {
             return Err(Refusal::Full);
         }
@@ -115,7 +104,6 @@ impl Ledger {
             return Err(Refusal::DiskLow);
         }
         *self.reserved.entry(address).or_default() += 1;
-        self.reserved_all += 1;
         self.reserved_len += len;
         Ok(())
     }
@@ -145,24 +133,12 @@ impl Ledger {
         if *of_address == 0 {
             self.reserved.remove(&address);
         }
-        self.reserved_all -= 1;
         self.reserved_len -= len;
     }
 
     /// Counts a report that is on the disk now.
     pub(crate) fn count(&mut self, address: Address, receipt: Receipt, len: u64, now: Duration) {
         self.addresses.entry(address).or_default().push(now);
-        self.leaves.push_back(now + DAY);
-        self.add(receipt, len);
-    }
-
-    /// Counts a stored file found at the start; it came `age` ago.
-    pub(crate) fn found(&mut self, receipt: Receipt, len: u64, age: Duration, now: Duration) {
-        if let Some(left) = DAY.checked_sub(age).filter(|left| !left.is_zero()) {
-            let leaves = now + left;
-            let place = self.leaves.partition_point(|other| *other <= leaves);
-            self.leaves.insert(place, leaves);
-        }
         self.add(receipt, len);
     }
 
@@ -202,14 +178,12 @@ impl Ledger {
             came.retain(|at| now.saturating_sub(*at) < DAY);
             !came.is_empty()
         });
-        while self.leaves.front().is_some_and(|leaves| *leaves <= now) {
-            self.leaves.pop_front();
-        }
     }
 
     /// How long until the next address or count is 24 hours old.
     pub(crate) fn next_forget(&self, now: Duration) -> Option<Duration> {
-        self.leaves.front().map(|leaves| leaves.saturating_sub(now))
+        let oldest = self.addresses.values().flatten().min();
+        oldest.map(|at| (*at + DAY).saturating_sub(now))
     }
 
     /// How many addresses are remembered.
@@ -217,7 +191,8 @@ impl Ledger {
         self.addresses.len()
     }
 
-    fn add(&mut self, receipt: Receipt, len: u64) {
+    /// Counts a stored file.
+    pub(crate) fn add(&mut self, receipt: Receipt, len: u64) {
         self.remove(receipt);
         self.stored.insert(receipt, len);
         self.stored_len += len;
@@ -236,7 +211,6 @@ impl Refusal {
             Self::AddressHour => "too many reports from this address in an hour",
             Self::AddressDay => "too many reports from this address in a day",
             Self::NetworkDay => "too many reports from this network in a day",
-            Self::AllDay => "the inbox took all reports it takes in a day",
             Self::Full => "the inbox is full",
             Self::DiskLow => "the disk of the inbox is nearly full",
         }

@@ -116,18 +116,6 @@ async fn too_many_reports_of_one_address_are_a_full_server() {
 }
 
 #[tokio::test]
-async fn too_many_reports_in_a_day_are_a_full_server() {
-    let inbox = Running::start(Limits {
-        all_day: 1,
-        ..Limits::default()
-    })
-    .await;
-    inbox.send(Client(1), &packed()).await.expect("a receipt");
-    assert_eq!(full(inbox.send(Client(2), &packed()).await), 503);
-    assert_eq!(inbox.stop().await, 1);
-}
-
-#[tokio::test]
 async fn an_inbox_without_room_is_a_full_server() {
     let inbox = Running::start(Limits {
         stored_len: 1 << 20,

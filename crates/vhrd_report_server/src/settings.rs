@@ -14,9 +14,6 @@ use vhrd_report_inbox::{Limits, Recipient};
 /// Most bytes of a settings file.
 const FILE_LEN_MAX: u64 = 64 << 10;
 
-/// Most reports a day that can be set: each may leave an address in memory for a day.
-const ALL_DAY_MAX: u32 = 100_000;
-
 /// What the owner of an inbox sets. An unknown key is an error.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -74,7 +71,6 @@ pub struct LimitSettings {
     address_hour: Option<u32>,
     address_day: Option<u32>,
     network_day: Option<u32>,
-    all_day: Option<u32>,
     #[serde(rename = "stored_mib")]
     stored: Option<Mebibytes>,
     #[serde(rename = "free_mib")]
@@ -99,8 +95,6 @@ pub enum SettingsError {
     },
     /// The folder is not an absolute path.
     RelativeFolder,
-    /// More reports a day than can be counted.
-    TooManyADay,
 }
 
 impl Settings {
@@ -128,9 +122,6 @@ impl Settings {
         if !settings.folder.is_absolute() {
             return Err(SettingsError::RelativeFolder);
         }
-        if settings.limits().all_day > ALL_DAY_MAX {
-            return Err(SettingsError::TooManyADay);
-        }
         Ok(settings)
     }
 
@@ -141,7 +132,6 @@ impl Settings {
             address_hour: set.address_hour.unwrap_or(default.address_hour),
             address_day: set.address_day.unwrap_or(default.address_day),
             network_day: set.network_day.unwrap_or(default.network_day),
-            all_day: set.all_day.unwrap_or(default.all_day),
             stored_len: set.stored.map_or(default.stored_len, Mebibytes::len),
             free_len: set.free.map_or(default.free_len, Mebibytes::len),
             kept: set.kept.map_or(default.kept, |days| {
@@ -216,9 +206,6 @@ impl fmt::Display for SettingsError {
             Self::TooLong => f.write_str("the settings file is longer than 64 KiB"),
             Self::Malformed { line, why } => write!(f, "settings, line {line}: {why}"),
             Self::RelativeFolder => f.write_str("settings: folder is not an absolute path"),
-            Self::TooManyADay => {
-                write!(f, "settings: limits.all_day is more than {ALL_DAY_MAX}")
-            }
         }
     }
 }

@@ -358,7 +358,6 @@ origins = []
 # address_hour = 5
 # address_day = 20
 # network_day = 40
-# all_day = 200
 # stored_mib = 1024
 # free_mib = 2048
 # kept_days = 180

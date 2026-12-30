@@ -275,7 +275,6 @@ impl Failed {
             | Self::Limit(Refusal::AddressHour | Refusal::AddressDay | Refusal::NetworkDay) => {
                 StatusCode::TOO_MANY_REQUESTS
             }
-            Self::Limit(Refusal::AllDay) => StatusCode::SERVICE_UNAVAILABLE,
             Self::Limit(Refusal::Full | Refusal::DiskLow) | Self::Keep(KeepError::DiskFull(_)) => {
                 StatusCode::INSUFFICIENT_STORAGE
             }

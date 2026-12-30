@@ -113,33 +113,28 @@ fn some_room_on_the_disk_stays_free() {
 }
 
 #[test]
-fn all_addresses_send_two_hundred_a_day() {
+fn all_addresses_together_have_no_limit_but_the_room() {
     let scratch = Scratch::new();
     let inbox = scratch.open();
-    for client in 0..200 {
+    for client in 0..250 {
         sent(&inbox, &format!("192.0.2.{client}"));
     }
-    assert_eq!(refused(&inbox, "198.51.100.1"), Refusal::AllDay);
-    assert_eq!(inbox.remembered_addresses(), 200);
-    scratch.clock.advance(DAY - SECOND);
-    assert_eq!(refused(&inbox, "198.51.100.1"), Refusal::AllDay);
-    scratch.clock.advance(SECOND);
+    assert_eq!(inbox.remembered_addresses(), 250);
     sent(&inbox, "198.51.100.1");
 }
 
 #[test]
-fn a_restart_keeps_the_count_of_the_day() {
-    let scratch = Scratch::new();
+fn a_restart_keeps_the_count_of_the_room() {
+    let mut scratch = Scratch::new();
+    // two small reports fit and a third never does, as below
+    scratch.limits.stored_len = 3_000 + 100 + (8 << 10);
     let mut inbox = scratch.open();
-    for client in 0..200 {
-        sent(&inbox, &format!("192.0.2.{client}"));
-    }
+    sent(&inbox, "192.0.2.1");
+    sent(&inbox, "192.0.2.2");
     drop(inbox);
     inbox = scratch.open();
-    assert_eq!(refused(&inbox, "198.51.100.1"), Refusal::AllDay);
+    assert_eq!(refused(&inbox, "198.51.100.1"), Refusal::Full);
     assert_eq!(inbox.remembered_addresses(), 0);
-    scratch.clock.advance(DAY);
-    sent(&inbox, "198.51.100.1");
 }
 
 #[test]
@@ -201,14 +196,15 @@ fn two_at_once_do_not_share_the_last_place() {
 #[test]
 fn many_threads_never_pass_a_limit() {
     let mut scratch = Scratch::new();
-    scratch.limits.all_day = 7;
+    // all of them are in one IPv6 network of 48 bits
+    scratch.limits.network_day = 7;
     let inbox = scratch.open();
     let kept: usize = std::thread::scope(|scope| {
         let threads: Vec<_> = (0..16)
             .map(|client| {
                 let inbox = &inbox;
                 scope.spawn(move || {
-                    let outcome = send(inbox, &format!("192.0.2.{client}"));
+                    let outcome = send(inbox, &format!("2001:db8:1:{client:x}::1"));
                     usize::from(outcome.is_ok_and(|kept| kept.is_ok()))
                 })
             })
@@ -222,7 +218,7 @@ fn many_threads_never_pass_a_limit() {
     assert!(kept <= 7, "{kept}");
     assert_eq!(scratch.names().len(), kept);
     for client in kept..7 {
-        sent(&inbox, &format!("198.51.100.{client}"));
+        sent(&inbox, &format!("2001:db8:1:ff{client:02x}::1"));
     }
-    assert_eq!(refused(&inbox, "203.0.113.1"), Refusal::AllDay);
+    assert_eq!(refused(&inbox, "2001:db8:1:eeee::1"), Refusal::NetworkDay);
 }

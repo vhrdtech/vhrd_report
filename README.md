@@ -57,7 +57,6 @@ The same line without `--check` installs. It lists the changes and asks first, c
 | `limits.address_hour` | 5 | reports of one address in an hour |
 | `limits.address_day` | 20 | reports of one address in 24 hours |
 | `limits.network_day` | 40 | reports of one IPv6 network of 48 bits in 24 hours |
-| `limits.all_day` | 200 | reports of all addresses in 24 hours |
 | `limits.stored_mib` | 1024 | room for all stored reports, in MiB |
 | `limits.free_mib` | 2048 | room that stays free on the disk for everything else, in MiB |
 | `limits.kept_days` | 180 | days until a report that nobody collected is deleted |

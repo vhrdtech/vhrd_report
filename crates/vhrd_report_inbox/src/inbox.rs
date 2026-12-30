@@ -96,8 +96,7 @@ impl Inbox {
                 // one that stays is tried again by a later sweep, which says so when it fails
                 drop(files.remove(&entry.name));
             } else if let Some(receipt) = stored_receipt(&entry.name) {
-                let age = age(clock.as_ref(), &entry);
-                ledger.found(receipt, entry.len, age, clock.running());
+                ledger.add(receipt, entry.len);
             }
         }
         Ok(Self {

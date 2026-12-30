@@ -114,7 +114,6 @@ async fn a_body_that_is_no_zip_or_is_cut_is_refused_and_not_counted() {
 async fn each_limit_has_its_status() {
     let scratch = Scratch::new(Limits {
         address_hour: 1,
-        all_day: 2,
         ..Limits::default()
     });
     // larger than the pipe: the refusal comes through although the client sends all of it first
@@ -122,7 +121,6 @@ async fn each_limit_has_its_status() {
     scratch.ask(&request("192.0.2.1")).await.receipt();
     assert_eq!(scratch.ask(&request("192.0.2.1")).await.status(), 429);
     scratch.ask(&request("192.0.2.2")).await.receipt();
-    assert_eq!(scratch.ask(&request("192.0.2.3")).await.status(), 503);
 
     let scratch = Scratch::new(Limits {
         stored_len: 1 << 20,

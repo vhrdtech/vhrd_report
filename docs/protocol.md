@@ -53,7 +53,7 @@ Content-Length: 48213
 | 413 | The report is larger than 4 MiB | the same |
 | 429 | Too many reports from this address | keep the report, try later |
 | 500 | The server is set up wrongly or its disk fails | keep the report, try later |
-| 503 | The inbox took all reports it takes in a day, or is busy, or does not run | the same |
+| 503 | The inbox is busy or does not run | the same |
 | 507 | The inbox or its disk is full | the same |
 
 - Only a 2xx answer means that the report arrived. Its body is always a receipt.
@@ -70,7 +70,6 @@ Content-Length: 48213
 | Reports of one address in an hour | 5 |
 | Reports of one address in 24 hours | 20 |
 | Reports of one IPv6 network of 48 bits in 24 hours | 40 |
-| Reports of all addresses in 24 hours | 200 |
 | All stored reports together, encrypted | 1 GiB |
 | Room that stays free on the disk of the inbox | 2 GiB |
 | Requests at the same time | 32 |
